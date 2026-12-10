@@ -1487,8 +1487,8 @@ const SuggestionDropdown = (() => {
         const titleSuggestions = [...new Set(
             todos.map(t => t.summary)
                 .filter(s => s && s.toLowerCase().includes(q) && s.toLowerCase() !== q.toLowerCase())
-        )].map(s => ({ text: s, type: 'title' })).slice(0, 8 - labelSuggestions.length);
-        return [...labelSuggestions, ...titleSuggestions];
+        )].map(s => ({ text: s, type: 'title' })).slice(0, 5 - labelSuggestions.length);
+        return [...labelSuggestions, ...titleSuggestions].slice(0, 5);
     }
 
     function positionDropdown() {
