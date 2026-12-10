@@ -39,6 +39,14 @@ function migrateTodo(item) {
         lastModified: item.lastModified || now,
         gcalCalendarId: item.gcalCalendarId || null,
         gcalEventId: item.gcalEventId || null,
+        transp: item.transp || 'OPAQUE',
+        visibility: item.visibility || 'PRIVATE',
+        sequence: item.sequence ?? 0,
+        valarm: Array.isArray(item.valarm) ? item.valarm : [],
+        exdate: Array.isArray(item.exdate) ? item.exdate : [],
+        recurrenceId: item.recurrenceId || null,
+        gcalColorId: item.gcalColorId || null,
+        completedAt: item.completedAt || null,
     };
 }
 
@@ -538,14 +546,29 @@ function beginEdit(row, todo, caretOffset = todo.summary.length) {
     const hintEl = document.createElement('div');
     hintEl.className = 'full-edit-hint';
     hintEl.dataset.hintFor = String(todo.id);
+    const viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'full-edit-trigger view-trigger';
+    viewBtn.textContent = '查看詳情';
     const fullEditBtn = document.createElement('button');
     fullEditBtn.type = 'button';
     fullEditBtn.className = 'full-edit-trigger';
     fullEditBtn.textContent = '完整編輯 ···';
-    hintEl.append(fullEditBtn);
+    if (todo.description) {
+        const descEl = document.createElement('div');
+        descEl.className = 'hint-description';
+        descEl.textContent = todo.description;
+        hintEl.append(descEl);
+    }
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'hint-actions';
+    actionsRow.append(viewBtn, fullEditBtn);
+    hintEl.append(actionsRow);
     row.after(hintEl);
 
     let openingFullEdit = false;
+    let openingView = false;
+    viewBtn.addEventListener('mousedown', () => { openingView = true; });
     fullEditBtn.addEventListener('mousedown', () => { openingFullEdit = true; });
 
     const finish = save => {
@@ -586,8 +609,7 @@ function beginEdit(row, todo, caretOffset = todo.summary.length) {
     });
 
     input.addEventListener('blur', () => window.setTimeout(() => {
-        if (openingFullEdit) {
-            openingFullEdit = false;
+        const saveAndRestore = () => {
             if (activeEditInput === input) activeEditInput = null;
             const value = input.value.trim();
             if (value && value !== todo.summary) {
@@ -606,6 +628,16 @@ function beginEdit(row, todo, caretOffset = todo.summary.length) {
                 input.replaceWith(restoredText);
             }
             activeEditInput = null;
+        };
+        if (openingView) {
+            openingView = false;
+            saveAndRestore();
+            openViewModal(todo.id);
+            return;
+        }
+        if (openingFullEdit) {
+            openingFullEdit = false;
+            saveAndRestore();
             openEditModal(todo.id);
             return;
         }
@@ -639,7 +671,33 @@ function openEditModal(todoId) {
     if (bucketRadio) bucketRadio.checked = true;
 
     renderEditCategoryChips(todo.categories || []);
+    renderEditAlarmChips(todo.valarm || []);
+    document.getElementById('edit-transp').checked = todo.transp === 'TRANSPARENT';
+    document.getElementById('edit-visibility').value = todo.visibility || 'PUBLIC';
     editDialog.showModal();
+}
+
+const ALARM_LABELS = {
+    '-PT0M': '事件當下',
+    '-PT15M': '15 分鐘前',
+    '-PT30M': '30 分鐘前',
+    '-PT60M': '1 小時前',
+    '-PT1440M': '1 天前',
+};
+
+function renderEditAlarmChips(alarms) {
+    const container = document.getElementById('edit-valarm-list');
+    if (!container) return;
+    container.replaceChildren();
+    alarms.forEach(alarm => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cat-chip selected alarm-chip';
+        btn.textContent = ALARM_LABELS[alarm.trigger] || alarm.trigger;
+        btn.dataset.trigger = alarm.trigger;
+        btn.addEventListener('click', () => btn.remove());
+        container.append(btn);
+    });
 }
 
 function renderEditCategoryChips(selected) {
@@ -676,11 +734,16 @@ function saveEditModal() {
     const dtend = document.getElementById('edit-dtend').value || null;
     const location = document.getElementById('edit-location').value.trim();
     const description = document.getElementById('edit-description').value.trim();
+    const transp = document.getElementById('edit-transp').checked ? 'TRANSPARENT' : 'OPAQUE';
+    const visibility = document.getElementById('edit-visibility').value || 'PUBLIC';
+    const valarm = [...document.querySelectorAll('#edit-valarm-list .alarm-chip')].map(c => ({
+        trigger: c.dataset.trigger, action: 'DISPLAY'
+    }));
 
     recordUndo();
     const now = new Date().toISOString();
     todos = todos.map(t => String(t.id) === currentEditId
-        ? { ...t, summary, description, location, dtstart, dtend, due, allDay, timeBucket, categories, priority: priorityVal ? Number(priorityVal) : null, lastModified: now }
+        ? { ...t, summary, description, location, dtstart, dtend, due, allDay, timeBucket, categories, priority: priorityVal ? Number(priorityVal) : null, transp, visibility, valarm, sequence: (t.sequence || 0) + 1, lastModified: now }
         : t);
     persistTodos();
     editDialog.close();
@@ -692,6 +755,90 @@ document.querySelector('[data-edit-save]')?.addEventListener('click', saveEditMo
 document.querySelector('[data-edit-cancel]')?.addEventListener('click', () => {
     editDialog?.close();
     currentEditId = null;
+});
+
+document.getElementById('edit-valarm-add')?.addEventListener('change', function () {
+    const trigger = this.value;
+    if (!trigger) return;
+    this.value = '';
+    const container = document.getElementById('edit-valarm-list');
+    if (!container) return;
+    if ([...container.querySelectorAll('.alarm-chip')].some(c => c.dataset.trigger === trigger)) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cat-chip selected alarm-chip';
+    btn.textContent = ALARM_LABELS[trigger] || trigger;
+    btn.dataset.trigger = trigger;
+    btn.addEventListener('click', () => btn.remove());
+    container.append(btn);
+});
+
+// === 查看詳情 Modal (唯讀) ===
+const viewDialog = document.querySelector('[data-view-dialog]');
+let currentViewId = null;
+
+const BUCKET_LABELS = { inbox: 'Inbox 蒐集箱', today: '今天', week: '本周', month: '本月', other: '其他' };
+const PRIORITY_LABELS = { 1: '1 最高', 3: '3 高', 5: '5 中', 7: '7 低', 9: '9 最低' };
+
+function openViewModal(todoId) {
+    const todo = todos.find(t => String(t.id) === String(todoId));
+    if (!todo || !viewDialog) return;
+    currentViewId = String(todoId);
+
+    const fmt = v => v ? new Date(v).toLocaleString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+
+    viewDialog.querySelector('[data-view-title]').textContent = todo.summary || '';
+    viewDialog.querySelector('[data-view-description]').textContent = todo.description || '';
+    viewDialog.querySelector('[data-view-bucket]').textContent = BUCKET_LABELS[todo.timeBucket] || todo.timeBucket || '';
+    viewDialog.querySelector('[data-view-priority]').textContent = todo.priority ? (PRIORITY_LABELS[todo.priority] || String(todo.priority)) : '';
+    viewDialog.querySelector('[data-view-due]').textContent = todo.due || '';
+    viewDialog.querySelector('[data-view-dtstart]').textContent = fmt(todo.dtstart);
+    viewDialog.querySelector('[data-view-dtend]').textContent = fmt(todo.dtend);
+    viewDialog.querySelector('[data-view-location]').textContent = todo.location || '';
+
+    const catEl = viewDialog.querySelector('[data-view-categories]');
+    catEl.replaceChildren();
+    (todo.categories || []).forEach(c => {
+        const chip = document.createElement('span');
+        chip.className = 'view-chip';
+        chip.textContent = c;
+        catEl.append(chip);
+    });
+
+    const valarmSection = viewDialog.querySelector('#view-valarm-section');
+    const valarmEl = viewDialog.querySelector('[data-view-valarm]');
+    if (valarmSection && valarmEl) {
+        if (todo.valarm && todo.valarm.length > 0) {
+            valarmEl.textContent = `${todo.valarm.length} 個提醒`;
+            valarmSection.hidden = false;
+        } else {
+            valarmSection.hidden = true;
+        }
+    }
+
+    const visibilitySection = viewDialog.querySelector('#view-visibility-section');
+    const visibilityEl = viewDialog.querySelector('[data-view-visibility]');
+    const VISIBILITY_LABELS = { PUBLIC: '公開', PRIVATE: '私人', CONFIDENTIAL: '機密' };
+    if (visibilitySection && visibilityEl) {
+        if (todo.visibility && todo.visibility !== 'PUBLIC') {
+            visibilityEl.textContent = VISIBILITY_LABELS[todo.visibility] || todo.visibility;
+            visibilitySection.hidden = false;
+        } else {
+            visibilitySection.hidden = true;
+        }
+    }
+
+    viewDialog.showModal();
+}
+
+viewDialog?.querySelectorAll('[data-close-view]').forEach(btn =>
+    btn.addEventListener('click', () => { viewDialog.close(); currentViewId = null; }));
+
+viewDialog?.querySelector('[data-view-to-edit]')?.addEventListener('click', () => {
+    const id = currentViewId;
+    viewDialog.close();
+    currentViewId = null;
+    if (id) openEditModal(id);
 });
 
 // === 新增任務 ===
@@ -710,6 +857,9 @@ function newTodoBase() {
         rrule: null, parentId: null,
         created: now, lastModified: now,
         gcalCalendarId: null, gcalEventId: null,
+        transp: 'OPAQUE', visibility: 'PRIVATE', sequence: 0,
+        valarm: [], exdate: [], recurrenceId: null,
+        gcalColorId: null, completedAt: null,
     };
 }
 
@@ -746,6 +896,9 @@ function addBlankTodoAfter(todoId, listContainer) {
         parentId: null,
         created: now, lastModified: now,
         gcalCalendarId: null, gcalEventId: null,
+        transp: 'OPAQUE', visibility: 'PRIVATE', sequence: 0,
+        valarm: [], exdate: [], recurrenceId: null,
+        gcalColorId: null, completedAt: null,
     };
     recordUndo();
     todos.splice(currentIndex + 1, 0, blankTodo);
@@ -771,7 +924,7 @@ function toggleTodo(id) {
     const status = completed ? 'COMPLETED' : 'NEEDS-ACTION';
     const now = new Date().toISOString();
     todos = todos.map(todo => String(todo.id) === String(id) || String(todo.parentId) === String(id)
-        ? { ...todo, completed, status, percentComplete: completed ? 100 : 0, lastModified: now }
+        ? { ...todo, completed, status, percentComplete: completed ? 100 : 0, completedAt: completed ? now : null, lastModified: now }
         : todo);
     persistTodos();
     renderList();

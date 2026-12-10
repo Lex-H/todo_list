@@ -46,8 +46,6 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 0 0 2.5 1.1c1.6-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1.1 2.5c1.7.4 1.7 2.9 0 3.4a1.7 1.7 0 0 0-1.1 2.5c.9 1.6-.8 3.3-2.4 2.4a1.7 1.7 0 0 0-2.5 1.1c-.5 1.7-3 1.7-3.4 0a1.7 1.7 0 0 0-2.5-1.1c-1.6.9-3.3-.8-2.4-2.4a1.7 1.7 0 0 0-1.1-2.5c-1.7-.5-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1Z"/><circle cx="12" cy="12" r="3"/></svg>
                         <span class="pc-nav-text">設定</span>
                     </button>
-                    <button class="pc-nav-item" type="button" data-firebase-login hidden aria-label="登入 Google 帳戶以同步資料"><span class="nav-symbol" aria-hidden="true">☁</span><span class="pc-nav-text">登入同步</span></button>
-                    <button class="pc-nav-item sync-active" type="button" data-firebase-logout hidden aria-label="登出雲端同步"><span class="nav-symbol" aria-hidden="true">✓</span><span class="pc-nav-text">同步中・<span data-sync-name></span></span></button>
                 </nav>
                 <button class="avatar-button desktop-avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar.png" class="avatar" alt="語音對話"></button>
             </aside>
@@ -88,8 +86,6 @@
         <footer class="mobile-footer">
             <nav class="mobile-nav" aria-label="主要導覽">
                 <button class="nav-button" type="button" data-open-settings aria-label="設定"><span aria-hidden="true">⚙</span></button>
-                <button class="nav-button" type="button" data-firebase-login hidden aria-label="登入 Google 帳戶以同步資料"><span aria-hidden="true">☁</span></button>
-                <button class="nav-button sync-active" type="button" data-firebase-logout hidden aria-label="登出雲端同步"><span aria-hidden="true">✓</span></button>
                 <button class="nav-button" type="button" data-undo aria-label="復原" disabled><span aria-hidden="true">↶</span></button>
                 <button class="nav-button" type="button" data-redo aria-label="重做" disabled><span aria-hidden="true">↷</span></button>
                 <button class="mobile-add-button" type="button" data-add-blank aria-label="新增空白任務">＋</button>
@@ -166,10 +162,90 @@
 
             <label class="field-label" for="edit-location">地點</label>
             <input id="edit-location" type="text" class="edit-field-input" placeholder="地點（選填）">
+
+            <label class="checkbox-label"><input type="checkbox" id="edit-transp"> 此事件不佔用時間（Free）</label>
+
+            <label class="field-label" for="edit-visibility">隱私</label>
+            <select id="edit-visibility" class="edit-field-select">
+                <option value="PRIVATE">私人</option>
+                <option value="PUBLIC">公開</option>
+                <option value="CONFIDENTIAL">機密</option>
+            </select>
+
+            <div class="field-label">提醒</div>
+            <div id="edit-valarm-list" class="edit-categories"></div>
+            <select id="edit-valarm-add" class="edit-field-select">
+                <option value="">+ 新增提醒</option>
+                <option value="-PT0M">事件當下</option>
+                <option value="-PT15M">15 分鐘前</option>
+                <option value="-PT30M">30 分鐘前</option>
+                <option value="-PT60M">1 小時前</option>
+                <option value="-PT1440M">1 天前</option>
+            </select>
         </div>
         <div class="dialog-actions">
             <button type="button" class="secondary-button" data-edit-cancel>取消</button>
             <button type="button" class="primary-button" data-edit-save>儲存</button>
+        </div>
+    </dialog>
+
+    <!-- 查看詳情 Dialog (唯讀) -->
+    <dialog class="app-dialog view-dialog" data-view-dialog>
+        <div class="dialog-top">
+            <h2>查看詳情</h2>
+            <button type="button" class="dialog-close" data-close-view aria-label="關閉">×</button>
+        </div>
+        <div class="edit-scroll">
+            <p class="view-title-row" data-view-title></p>
+            <div class="view-description" data-view-description></div>
+            <div class="view-grid">
+                <div class="view-section">
+                    <span class="view-label">時間分類</span>
+                    <span class="view-value" data-view-bucket></span>
+                </div>
+                <div class="view-section">
+                    <span class="view-label">優先度</span>
+                    <span class="view-value" data-view-priority></span>
+                </div>
+            </div>
+            <div class="view-section">
+                <span class="view-label">標籤</span>
+                <div class="view-chips" data-view-categories></div>
+            </div>
+            <div class="view-grid">
+                <div class="view-section">
+                    <span class="view-label">截止日</span>
+                    <span class="view-value" data-view-due></span>
+                </div>
+                <div class="view-section">
+                    <span class="view-label">地點</span>
+                    <span class="view-value" data-view-location></span>
+                </div>
+            </div>
+            <div class="view-grid">
+                <div class="view-section">
+                    <span class="view-label">開始時間</span>
+                    <span class="view-value" data-view-dtstart></span>
+                </div>
+                <div class="view-section">
+                    <span class="view-label">結束時間</span>
+                    <span class="view-value" data-view-dtend></span>
+                </div>
+            </div>
+            <div class="view-grid">
+                <div class="view-section" id="view-valarm-section" hidden>
+                    <span class="view-label">提醒</span>
+                    <span class="view-value" data-view-valarm></span>
+                </div>
+                <div class="view-section" id="view-visibility-section" hidden>
+                    <span class="view-label">隱私</span>
+                    <span class="view-value" data-view-visibility></span>
+                </div>
+            </div>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="secondary-button" data-close-view>關閉</button>
+            <button type="button" class="primary-button" data-view-to-edit>編輯</button>
         </div>
     </dialog>
 
