@@ -1,16 +1,61 @@
+// === 常數與儲存 ===
 const STORAGE_KEY = 'starwish_todos';
+const LABELS_KEY = 'starwish_labels';
+const DEFAULT_LABELS = ['個人', '工作', '學習', '健康', '家庭', '朋友', '點子'];
+const TIME_BUCKET_LABELS = {
+    today: '今天', week: '本周', month: '本月', other: '其他', inbox: 'Inbox 蒐集箱'
+};
+const EMPTY_STATE_MSG = {
+    inbox: 'Inbox 目前是空的，把想法放進來吧。',
+    today: '今天沒有任何待辦事項。',
+    week: '本周沒有任何待辦事項。',
+    month: '本月沒有任何待辦事項。',
+    other: '目前沒有其他待辦事項。',
+};
+
+function migrateTodo(item) {
+    const now = new Date().toISOString();
+    const completed = Boolean(item.completed);
+    return {
+        id: item.id,
+        uid: item.uid || `${item.id}@starwish`,
+        type: item.type || 'todo',
+        summary: item.summary || item.text || '',
+        description: item.description || '',
+        location: item.location || '',
+        dtstart: item.dtstart || null,
+        dtend: item.dtend || null,
+        due: item.due || null,
+        allDay: item.allDay ?? false,
+        timeBucket: item.timeBucket || 'inbox',
+        categories: Array.isArray(item.categories) ? item.categories : [],
+        priority: item.priority ?? null,
+        status: item.status || (completed ? 'COMPLETED' : 'NEEDS-ACTION'),
+        completed,
+        percentComplete: item.percentComplete ?? (completed ? 100 : 0),
+        rrule: item.rrule || null,
+        parentId: item.parentId ?? null,
+        created: item.created || now,
+        lastModified: item.lastModified || now,
+        gcalCalendarId: item.gcalCalendarId || null,
+        gcalEventId: item.gcalEventId || null,
+    };
+}
+
 const starterTodos = [
-    { id: 1, text: '歡迎使用星願清單', completed: false },
-    { id: 2, text: '點擊核取方塊完成任務', completed: true }
-];
+    { id: 1, text: '歡迎使用星願清單', completed: false, parentId: null },
+    { id: 2, text: '點擊核取方塊完成任務', completed: true, parentId: null }
+].map(migrateTodo);
 
 function loadTodos() {
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
         const parsed = saved ? JSON.parse(saved) : starterTodos;
-        if (!Array.isArray(parsed)) return starterTodos.map(item => ({ ...item, parentId: null }));
-        const loaded = parsed.filter(item => item && (typeof item.id === 'string' || typeof item.id === 'number') && typeof item.text === 'string')
-            .map(item => ({ id: item.id, text: item.text, completed: Boolean(item.completed), parentId: item.parentId ?? null }));
+        if (!Array.isArray(parsed)) return starterTodos;
+        const loaded = parsed
+            .filter(item => item && (typeof item.id === 'string' || typeof item.id === 'number')
+                && (typeof item.text === 'string' || typeof item.summary === 'string'))
+            .map(migrateTodo);
         const byId = new Map(loaded.map(item => [String(item.id), item]));
         loaded.forEach(item => {
             const parent = item.parentId === null ? null : byId.get(String(item.parentId));
@@ -18,16 +63,32 @@ function loadTodos() {
         });
         return loaded;
     } catch {
-        return starterTodos.map(item => ({ ...item, parentId: null }));
+        return starterTodos;
     }
 }
 
+function loadLabels() {
+    try {
+        const saved = localStorage.getItem(LABELS_KEY);
+        const parsed = saved ? JSON.parse(saved) : null;
+        if (Array.isArray(parsed) && parsed.length)
+            return parsed.filter(l => typeof l === 'string' && l.trim());
+    } catch {}
+    return [...DEFAULT_LABELS];
+}
+
+// === 狀態 ===
 let todos = loadTodos();
+let userLabels = loadLabels();
 let undoStack = [];
 let redoStack = [];
 let activeEditInput = null;
+let currentView = 'inbox';
+let activeLabel = userLabels[0] || DEFAULT_LABELS[0];
+let currentEditId = null;
 const listContainers = [...document.querySelectorAll('[data-todo-list]')];
 
+// === Undo / Redo ===
 function recordUndo() {
     undoStack.push(JSON.stringify(todos));
     if (undoStack.length > 100) undoStack.shift();
@@ -55,13 +116,15 @@ function redo() {
 }
 
 function persistTodos() {
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
-    } catch {
-        // The list remains usable for this page session if browser storage is unavailable.
-    }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
+    window.StarwishFirebase?.saveTodos(todos);
 }
 
+function persistLabels() {
+    try { localStorage.setItem(LABELS_KEY, JSON.stringify(userLabels)); } catch {}
+}
+
+// === 排序與過濾 ===
 function getOrderedTodos() {
     const sorted = [...todos].sort((a, b) => Number(a.completed) - Number(b.completed));
     const byId = new Map(sorted.map(todo => [String(todo.id), todo]));
@@ -76,6 +139,45 @@ function getOrderedTodos() {
     return roots.flatMap(root => [root, ...(childrenByParent.get(String(root.id)) || [])]);
 }
 
+function filterByView(orderedList) {
+    const rootFilter = currentView === 'labels'
+        ? t => t.parentId === null && t.categories.includes(activeLabel)
+        : t => t.parentId === null && t.timeBucket === currentView;
+    const matchingRootIds = new Set(orderedList.filter(rootFilter).map(t => String(t.id)));
+    return orderedList.filter(t =>
+        matchingRootIds.has(String(t.id)) ||
+        (t.parentId !== null && matchingRootIds.has(String(t.parentId)))
+    );
+}
+
+// === 視圖切換 ===
+function switchView(view) {
+    currentView = view;
+    if (view === 'labels' && !userLabels.includes(activeLabel)) {
+        activeLabel = userLabels[0] || DEFAULT_LABELS[0];
+    }
+    renderNavActive();
+    renderList();
+    // 關閉 mobile 彈窗
+    const popup = document.querySelector('[data-view-popup]');
+    if (popup) popup.hidden = true;
+}
+
+function switchLabel(label) {
+    activeLabel = label;
+    renderList();
+}
+
+function renderNavActive() {
+    document.querySelectorAll('.pc-nav-view').forEach(btn => {
+        btn.classList.toggle('pc-nav-active', btn.dataset.view === currentView);
+    });
+    document.querySelectorAll('.view-popup-item').forEach(btn => {
+        btn.classList.toggle('view-popup-active', btn.dataset.view === currentView);
+    });
+}
+
+// === 渲染輔助 ===
 function makeButton(className, label, symbol) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -85,79 +187,70 @@ function makeButton(className, label, symbol) {
     return button;
 }
 
-function caretOffsetAtPoint(element, clientX, clientY) {
-    const text = element.textContent ?? '';
-    const segmenter = typeof Intl.Segmenter === 'function'
-        ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-        : null;
-    let fallbackOffset = 0;
-    const segments = segmenter
-        ? [...segmenter.segment(text)].map(part => ({ segment: part.segment, index: part.index }))
-        : Array.from(text, segment => {
-            const part = { segment, index: fallbackOffset };
-            fallbackOffset += segment.length;
-            return part;
-        });
-    const range = document.createRange();
-    let closest = { score: Infinity, offset: text.length };
-
-    for (const { segment, index } of segments) {
-        range.setStart(element.firstChild, index);
-        range.setEnd(element.firstChild, index + segment.length);
-        for (const rect of range.getClientRects()) {
-            const verticalDistance = clientY < rect.top ? rect.top - clientY : clientY > rect.bottom ? clientY - rect.bottom : 0;
-            const horizontalDistance = clientX < rect.left ? rect.left - clientX : clientX > rect.right ? clientX - rect.right : 0;
-            const score = verticalDistance * 1000 + horizontalDistance;
-            if (score < closest.score) {
-                closest = {
-                    score,
-                    offset: clientX < rect.left + rect.width / 2 ? index : index + segment.length
-                };
-            }
-        }
-    }
-    return closest.offset;
+function renderLabelBar(parent) {
+    parent.querySelectorAll('.label-bar').forEach(el => el.remove());
+    if (currentView !== 'labels') return;
+    const bar = document.createElement('div');
+    bar.className = 'label-bar';
+    userLabels.forEach(label => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `label-bar-btn${label === activeLabel ? ' active' : ''}`;
+        btn.textContent = label;
+        btn.addEventListener('click', () => switchLabel(label));
+        bar.append(btn);
+    });
+    const listEl = parent.querySelector('[data-todo-list]');
+    parent.insertBefore(bar, listEl);
 }
 
 function renderList() {
-    const sorted = getOrderedTodos();
-    const container = window.matchMedia('(min-width: 1024px)').matches
-        ? document.querySelector('#desktop-ui [data-todo-list]')
-        : document.querySelector('#mobile-ui [data-todo-list]');
+    const isMobile = !window.matchMedia('(min-width: 1024px)').matches;
+    const container = isMobile
+        ? document.querySelector('#mobile-ui [data-todo-list]')
+        : document.querySelector('#desktop-ui [data-todo-list]');
+
+    renderLabelBar(container.parentElement);
+
+    const ordered = getOrderedTodos();
+    const filtered = filterByView(ordered);
+
     container.replaceChildren();
-    if (!sorted.length) {
+    if (!filtered.length) {
         const empty = document.createElement('p');
         empty.className = 'empty-state';
-        empty.textContent = '清單目前是空的，新增一個任務開始吧。';
+        empty.textContent = currentView === 'labels'
+            ? `「${activeLabel}」目前沒有任何待辦事項。`
+            : (EMPTY_STATE_MSG[currentView] || '這個視圖目前是空的。');
         container.append(empty);
         return;
     }
 
     const fragment = document.createDocumentFragment();
-    sorted.forEach(todo => {
-            const row = document.createElement('article');
-            row.className = `todo-item${todo.completed ? ' completed' : ''}${todo.parentId !== null ? ' child-item' : ''}`;
-            row.dataset.id = String(todo.id);
-            if (todo.parentId !== null) row.dataset.parentId = String(todo.parentId);
+    filtered.forEach(todo => {
+        const row = document.createElement('article');
+        row.className = `todo-item${todo.completed ? ' completed' : ''}${todo.parentId !== null ? ' child-item' : ''}`;
+        row.dataset.id = String(todo.id);
+        if (todo.parentId !== null) row.dataset.parentId = String(todo.parentId);
 
-            const checkbox = makeButton('check-box', todo.completed ? `標記「${todo.text}」為未完成` : `完成「${todo.text}」`, '');
-            checkbox.setAttribute('aria-pressed', String(todo.completed));
+        const checkbox = makeButton('check-box', todo.completed ? `標記「${todo.summary}」為未完成` : `完成「${todo.summary}」`, '');
+        checkbox.setAttribute('aria-pressed', String(todo.completed));
 
-            const handleLabel = todo.parentId === null
-                ? `長按拖曳「${todo.text}」調整順序，向右拖曳可縮排為子項目`
-                : `長按拖曳「${todo.text}」調整順序，向左拖曳可取消縮排`;
-            const handle = makeButton('drag-handle', handleLabel, '⠿');
-            handle.dataset.todoId = String(todo.id);
+        const handleLabel = todo.parentId === null
+            ? `長按拖曳「${todo.summary}」調整順序，向右拖曳可縮排為子項目`
+            : `長按拖曳「${todo.summary}」調整順序，向左拖曳可取消縮排`;
+        const handle = makeButton('drag-handle', handleLabel, '⠿');
+        handle.dataset.todoId = String(todo.id);
 
-            const text = document.createElement('span');
-            text.className = 'item-text';
-            text.textContent = todo.text;
-            text.title = '點擊編輯任務';
+        const text = document.createElement('span');
+        text.className = 'item-text';
+        text.textContent = todo.summary;
+        text.title = '點擊編輯任務';
 
-            const deleteButton = makeButton('task-action delete-action', `刪除「${todo.text}」`, '×');
+        const deleteButton = makeButton('task-action delete-action', `刪除「${todo.summary}」`, '×');
 
-            row.append(handle, checkbox, text, deleteButton);
-            fragment.append(row);
+        row.append(handle, checkbox, text, deleteButton);
+        fragment.append(row);
     });
     container.append(fragment);
 }
@@ -167,6 +260,7 @@ window.matchMedia('(min-width: 1024px)').addEventListener('change', () => {
     else renderList();
 });
 
+// === 拖曳 ===
 let activeDrag = null;
 listContainers.forEach(container => {
     container.addEventListener('pointerdown', startDrag);
@@ -229,7 +323,6 @@ function startDrag(event) {
             child.row.style.setProperty('--collapse-margin', `${-(Math.min(child.height, initialParentBounds.height) + 10)}px`);
         });
         if (state.childRows.length) {
-            // Let the collapsed styles take effect before positioning children under the parent.
             row.getBoundingClientRect();
             const parentBounds = row.getBoundingClientRect();
             state.childRows.forEach(child => {
@@ -284,9 +377,9 @@ function moveDrag(event) {
             const transform = getComputedStyle(child.row).transform;
             const matrix = transform === 'none' ? { m41: 0, m42: 0 } : new DOMMatrixReadOnly(transform);
             const naturalLeft = bounds.left - matrix.m41;
-            const naturalTop = bounds.top - matrix.m42;
+            const naturalChildTop = bounds.top - matrix.m42;
             child.row.style.setProperty('--drag-offset-x', `${parentBounds.left - naturalLeft}px`);
-            child.row.style.setProperty('--drag-offset-y', `${parentBounds.top - naturalTop}px`);
+            child.row.style.setProperty('--drag-offset-y', `${parentBounds.top - naturalChildTop}px`);
         });
     }
 
@@ -368,13 +461,14 @@ function finishDrag(event) {
         }
         const handle = row.querySelector('.drag-handle');
         handle?.setAttribute('aria-label', hierarchyUpdate.parentId === null
-            ? `長按拖曳「${todo.text}」調整順序，向右拖曳可縮排為子項目`
-            : `長按拖曳「${todo.text}」調整順序，向左拖曳可取消縮排`);
+            ? `長按拖曳「${todo.summary}」調整順序，向右拖曳可縮排為子項目`
+            : `長按拖曳「${todo.summary}」調整順序，向左拖曳可取消縮排`);
     }
     todos = reorderedTodos;
     persistTodos();
 }
 
+// === 點擊事件 ===
 function handleListClick(event) {
     const row = event.target.closest('.todo-item');
     if (!row) return;
@@ -391,31 +485,80 @@ function handleListClick(event) {
     }
     const text = event.target.closest('.item-text');
     if (text) {
-        const caret = event.detail === 0 ? todo.text.length : caretOffsetAtPoint(text, event.clientX, event.clientY);
+        const caret = event.detail === 0 ? todo.summary.length : caretOffsetAtPoint(text, event.clientX, event.clientY);
         beginEdit(row, todo, caret);
         return;
     }
-    // A blank item's text span has no visible width, so the row opens its editor.
-    if (!todo.text.trim() && !event.target.closest('button')) beginEdit(row, todo);
+    if (!todo.summary.trim() && !event.target.closest('button')) beginEdit(row, todo);
 }
 
-function beginEdit(row, todo, caretOffset = todo.text.length) {
+function caretOffsetAtPoint(element, clientX, clientY) {
+    const text = element.textContent ?? '';
+    const segmenter = typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+        : null;
+    let fallbackOffset = 0;
+    const segments = segmenter
+        ? [...segmenter.segment(text)].map(part => ({ segment: part.segment, index: part.index }))
+        : Array.from(text, segment => {
+            const part = { segment, index: fallbackOffset };
+            fallbackOffset += segment.length;
+            return part;
+        });
+    const range = document.createRange();
+    let closest = { score: Infinity, offset: text.length };
+    for (const { segment, index } of segments) {
+        range.setStart(element.firstChild, index);
+        range.setEnd(element.firstChild, index + segment.length);
+        for (const rect of range.getClientRects()) {
+            const verticalDistance = clientY < rect.top ? rect.top - clientY : clientY > rect.bottom ? clientY - rect.bottom : 0;
+            const horizontalDistance = clientX < rect.left ? rect.left - clientX : clientX > rect.right ? clientX - rect.right : 0;
+            const score = verticalDistance * 1000 + horizontalDistance;
+            if (score < closest.score) {
+                closest = { score, offset: clientX < rect.left + rect.width / 2 ? index : index + segment.length };
+            }
+        }
+    }
+    return closest.offset;
+}
+
+// === Inline 編輯 ===
+function beginEdit(row, todo, caretOffset = todo.summary.length) {
     if (row.querySelector('.edit-input')) return;
     const input = document.createElement('input');
     input.className = 'edit-input';
     input.type = 'text';
-    input.value = todo.text;
-    input.setAttribute('aria-label', `編輯任務：${todo.text}`);
+    input.value = todo.summary;
+    input.setAttribute('aria-label', `編輯任務：${todo.summary}`);
     activeEditInput = input;
     const text = row.querySelector('.item-text');
     text.replaceWith(input);
+
+    // 完整編輯提示按鈕（插入於 row 之後）
+    const hintEl = document.createElement('div');
+    hintEl.className = 'full-edit-hint';
+    hintEl.dataset.hintFor = String(todo.id);
+    const fullEditBtn = document.createElement('button');
+    fullEditBtn.type = 'button';
+    fullEditBtn.className = 'full-edit-trigger';
+    fullEditBtn.textContent = '完整編輯 ···';
+    hintEl.append(fullEditBtn);
+    row.after(hintEl);
+
+    let openingFullEdit = false;
+    fullEditBtn.addEventListener('mousedown', () => { openingFullEdit = true; });
+
     const finish = save => {
+        hintEl.remove();
         if (!input.isConnected) return;
         const value = input.value.trim();
         if (save && value) {
-            if (value !== todo.text) {
+            if (value !== todo.summary) {
                 recordUndo();
-                todos = todos.map(item => item.id === todo.id ? { ...item, text: value } : item);
+                const now = new Date().toISOString();
+                todos = todos.map(item => item.id === todo.id
+                    ? { ...item, summary: value, lastModified: now }
+                    : item);
                 persistTodos();
             }
         }
@@ -424,17 +567,14 @@ function beginEdit(row, todo, caretOffset = todo.text.length) {
             renderList();
             return;
         }
-
-        // A click may have opened another editor while this input was blurring.
-        // Update this row in place so the new editor keeps focus.
         const updatedText = document.createElement('span');
         updatedText.className = 'item-text';
-        updatedText.textContent = todos.find(item => item.id === todo.id)?.text ?? todo.text;
+        updatedText.textContent = todos.find(item => item.id === todo.id)?.summary ?? todo.summary;
         updatedText.title = '點擊編輯任務';
         input.replaceWith(updatedText);
     };
+
     input.addEventListener('keydown', event => {
-        // Let the IME handle Enter while Chinese text is still being composed.
         if (event.repeat || event.isComposing || event.keyCode === 229) return;
         if (event.key === 'Enter') {
             event.preventDefault();
@@ -444,17 +584,138 @@ function beginEdit(row, todo, caretOffset = todo.text.length) {
         }
         if (event.key === 'Escape') finish(false);
     });
-    // Let the click on another item's text run before rerendering the list.
-    // Otherwise blur replaces the clicked element before its click handler can
-    // open that item's editor.
-    input.addEventListener('blur', () => window.setTimeout(() => finish(true), 0), { once: true });
+
+    input.addEventListener('blur', () => window.setTimeout(() => {
+        if (openingFullEdit) {
+            openingFullEdit = false;
+            if (activeEditInput === input) activeEditInput = null;
+            const value = input.value.trim();
+            if (value && value !== todo.summary) {
+                recordUndo();
+                todos = todos.map(item => item.id === todo.id
+                    ? { ...item, summary: value, lastModified: new Date().toISOString() }
+                    : item);
+                persistTodos();
+            }
+            hintEl.remove();
+            if (input.isConnected) {
+                const restoredText = document.createElement('span');
+                restoredText.className = 'item-text';
+                restoredText.textContent = todos.find(item => item.id === todo.id)?.summary ?? todo.summary;
+                restoredText.title = '點擊編輯任務';
+                input.replaceWith(restoredText);
+            }
+            activeEditInput = null;
+            openEditModal(todo.id);
+            return;
+        }
+        finish(true);
+    }, 0), { once: true });
+
     input.focus();
     const caret = Math.max(0, Math.min(caretOffset, input.value.length));
     input.setSelectionRange(caret, caret);
 }
 
+// === 完整編輯 Modal ===
+const editDialog = document.querySelector('[data-edit-dialog]');
+
+function openEditModal(todoId) {
+    const todo = todos.find(t => String(t.id) === String(todoId));
+    if (!todo || !editDialog) return;
+    currentEditId = String(todoId);
+
+    document.getElementById('edit-summary').value = todo.summary || '';
+    document.getElementById('edit-description').value = todo.description || '';
+    document.getElementById('edit-due').value = todo.due || '';
+    document.getElementById('edit-dtstart').value = todo.dtstart ? todo.dtstart.slice(0, 16) : '';
+    document.getElementById('edit-dtend').value = todo.dtend ? todo.dtend.slice(0, 16) : '';
+    document.getElementById('edit-allday').checked = todo.allDay || false;
+    document.getElementById('edit-priority').value = todo.priority ? String(todo.priority) : '';
+    document.getElementById('edit-location').value = todo.location || '';
+
+    const bucketVal = todo.timeBucket || 'inbox';
+    const bucketRadio = editDialog.querySelector(`input[name="timeBucket"][value="${bucketVal}"]`);
+    if (bucketRadio) bucketRadio.checked = true;
+
+    renderEditCategoryChips(todo.categories || []);
+    editDialog.showModal();
+}
+
+function renderEditCategoryChips(selected) {
+    const container = document.getElementById('edit-categories');
+    if (!container) return;
+    container.replaceChildren();
+    userLabels.forEach(label => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `cat-chip${selected.includes(label) ? ' selected' : ''}`;
+        btn.textContent = label;
+        btn.dataset.label = label;
+        btn.addEventListener('click', () => btn.classList.toggle('selected'));
+        container.append(btn);
+    });
+}
+
+function saveEditModal() {
+    if (!currentEditId) return;
+    const todo = todos.find(t => String(t.id) === currentEditId);
+    if (!todo) return;
+
+    const summaryEl = document.getElementById('edit-summary');
+    const summary = summaryEl.value.trim();
+    if (!summary) { summaryEl.focus(); return; }
+
+    const bucketRadio = editDialog.querySelector('input[name="timeBucket"]:checked');
+    const timeBucket = bucketRadio?.value || 'inbox';
+    const categories = [...editDialog.querySelectorAll('.cat-chip.selected')].map(b => b.dataset.label);
+    const priorityVal = document.getElementById('edit-priority').value;
+    const due = document.getElementById('edit-due').value || null;
+    const allDay = document.getElementById('edit-allday').checked;
+    const dtstart = document.getElementById('edit-dtstart').value || null;
+    const dtend = document.getElementById('edit-dtend').value || null;
+    const location = document.getElementById('edit-location').value.trim();
+    const description = document.getElementById('edit-description').value.trim();
+
+    recordUndo();
+    const now = new Date().toISOString();
+    todos = todos.map(t => String(t.id) === currentEditId
+        ? { ...t, summary, description, location, dtstart, dtend, due, allDay, timeBucket, categories, priority: priorityVal ? Number(priorityVal) : null, lastModified: now }
+        : t);
+    persistTodos();
+    editDialog.close();
+    currentEditId = null;
+    renderList();
+}
+
+document.querySelector('[data-edit-save]')?.addEventListener('click', saveEditModal);
+document.querySelector('[data-edit-cancel]')?.addEventListener('click', () => {
+    editDialog?.close();
+    currentEditId = null;
+});
+
+// === 新增任務 ===
+function newTodoBase() {
+    const now = new Date().toISOString();
+    const timeBucket = currentView === 'labels' ? 'inbox' : (currentView in TIME_BUCKET_LABELS ? currentView : 'inbox');
+    const categories = currentView === 'labels' ? [activeLabel] : [];
+    return {
+        uid: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}@starwish`,
+        type: 'todo',
+        description: '', location: '',
+        dtstart: null, dtend: null, due: null, allDay: false,
+        timeBucket, categories,
+        priority: null,
+        status: 'NEEDS-ACTION', completed: false, percentComplete: 0,
+        rrule: null, parentId: null,
+        created: now, lastModified: now,
+        gcalCalendarId: null, gcalEventId: null,
+    };
+}
+
 function addBlankTodo() {
-    const todo = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, text: '', completed: false, parentId: null };
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const todo = { id, summary: '', ...newTodoBase() };
     recordUndo();
     todos.unshift(todo);
     persistTodos();
@@ -467,25 +728,37 @@ function addBlankTodoAfter(todoId, listContainer) {
     const currentIndex = todos.findIndex(item => String(item.id) === String(todoId));
     const currentTodo = todos[currentIndex];
     if (!currentTodo) return;
-
+    const now = new Date().toISOString();
     const blankTodo = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        text: '',
+        uid: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}@starwish`,
+        type: 'todo',
+        summary: '',
+        description: '', location: '',
+        dtstart: null, dtend: null, due: null, allDay: false,
+        timeBucket: currentTodo.timeBucket,
+        categories: [...currentTodo.categories],
+        priority: null,
+        status: 'NEEDS-ACTION',
         completed: currentTodo.completed,
-        parentId: null
+        percentComplete: 0,
+        rrule: null,
+        parentId: null,
+        created: now, lastModified: now,
+        gcalCalendarId: null, gcalEventId: null,
     };
     recordUndo();
     todos.splice(currentIndex + 1, 0, blankTodo);
     persistTodos();
     renderList();
-
     const row = listContainer.querySelector(`.todo-item[data-id="${CSS.escape(String(blankTodo.id))}"]`);
     if (row) beginEdit(row, blankTodo);
 }
 
 function addTodo(text) {
     recordUndo();
-    todos.unshift({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, text, completed: false, parentId: null });
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    todos.unshift({ id, summary: text, ...newTodoBase() });
     persistTodos();
     renderList();
 }
@@ -495,8 +768,10 @@ function toggleTodo(id) {
     const current = todos.find(todo => String(todo.id) === String(id));
     if (!current) return;
     const completed = !current.completed;
+    const status = completed ? 'COMPLETED' : 'NEEDS-ACTION';
+    const now = new Date().toISOString();
     todos = todos.map(todo => String(todo.id) === String(id) || String(todo.parentId) === String(id)
-        ? { ...todo, completed }
+        ? { ...todo, completed, status, percentComplete: completed ? 100 : 0, lastModified: now }
         : todo);
     persistTodos();
     renderList();
@@ -512,6 +787,7 @@ function deleteTodo(row, id) {
     }, 160);
 }
 
+// === 表單事件 ===
 document.querySelectorAll('[data-add-form]').forEach(form => {
     form.addEventListener('submit', event => {
         event.preventDefault();
@@ -527,6 +803,31 @@ document.querySelectorAll('[data-add-form]').forEach(form => {
 document.querySelector('[data-add-blank]').addEventListener('click', addBlankTodo);
 document.querySelector('[data-undo]').addEventListener('click', undo);
 document.querySelector('[data-redo]').addEventListener('click', redo);
+
+// === 視圖導覽事件 ===
+document.querySelectorAll('.pc-nav-view').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+});
+
+const viewPopup = document.querySelector('[data-view-popup]');
+document.querySelector('[data-view-toggle]')?.addEventListener('click', e => {
+    e.stopPropagation();
+    if (viewPopup) viewPopup.hidden = !viewPopup.hidden;
+});
+viewPopup?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-view]');
+    if (!btn) return;
+    switchView(btn.dataset.view);
+});
+document.addEventListener('click', e => {
+    if (viewPopup && !viewPopup.hidden
+        && !e.target.closest('[data-view-popup]')
+        && !e.target.closest('[data-view-toggle]')) {
+        viewPopup.hidden = true;
+    }
+});
+
+// === 設定 ===
 const API_KEY_STORAGE = 'starwish_gemini_api_key';
 const CHAT_STORAGE_KEY = 'starwish_chat_history';
 const CHAT_HISTORY_DAYS = 3;
@@ -538,49 +839,65 @@ const chatStatus = document.querySelector('[data-chat-status]');
 const recordButton = document.querySelector('[data-record]');
 const retryVoiceButton = document.querySelector('[data-retry-voice]');
 const stopVoiceButton = document.querySelector('[data-stop-voice]');
-let mediaRecorder = null;
-let recordingStream = null;
-let recordingChunks = [];
-let lastReplyText = '';
-let currentAudioUrl = null;
-let currentAudio = null;
-let chatBusy = false;
 
-function loadChatHistory() {
-    try {
-        const saved = localStorage.getItem(CHAT_STORAGE_KEY) || '[]';
-        const parsed = JSON.parse(saved);
-        const cutoff = Date.now() - CHAT_HISTORY_DAYS * 24 * 60 * 60 * 1000;
-        if (!Array.isArray(parsed)) return [];
-        const seen = new Set();
-        const history = parsed.filter(item => {
-            if (!item || !['user', 'assistant'].includes(item.kind) || typeof item.text !== 'string' || !Number.isFinite(item.timestamp) || item.timestamp < cutoff) return false;
-            const key = `${item.kind}\u0000${item.timestamp}\u0000${item.text}`;
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-        });
-        if (history.length !== parsed.length) {
-            try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(history)); } catch { /* Keep cleaned history available for this session. */ }
-        }
-        return history;
-    } catch {
-        return [];
-    }
+// === 標籤管理 ===
+function renderLabelsInSettings() {
+    const container = document.getElementById('labels-list');
+    if (!container) return;
+    container.replaceChildren();
+    userLabels.forEach(label => {
+        const item = document.createElement('div');
+        item.className = 'label-item';
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = label;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'label-delete-btn';
+        delBtn.textContent = '×';
+        delBtn.setAttribute('aria-label', `刪除標籤「${label}」`);
+        delBtn.addEventListener('click', () => deleteLabel(label));
+        item.append(nameSpan, delBtn);
+        container.append(item);
+    });
 }
-let chatHistory = loadChatHistory();
+
+function addLabel(name) {
+    const trimmed = name.trim();
+    if (!trimmed || userLabels.includes(trimmed)) return false;
+    userLabels.push(trimmed);
+    persistLabels();
+    renderLabelsInSettings();
+    if (currentView === 'labels') renderList();
+    return true;
+}
+
+function deleteLabel(label) {
+    if (!window.confirm(`確定要刪除標籤「${label}」嗎？此操作無法復原。`)) return;
+    if (!window.confirm(`再次確認：永久刪除標籤「${label}」。要繼續嗎？`)) return;
+    userLabels = userLabels.filter(l => l !== label);
+    if (activeLabel === label) activeLabel = userLabels[0] || '';
+    persistLabels();
+    renderLabelsInSettings();
+    if (currentView === 'labels') renderList();
+}
+
+document.getElementById('label-add-btn')?.addEventListener('click', () => {
+    const input = document.getElementById('label-input');
+    if (addLabel(input.value)) { input.value = ''; input.focus(); }
+});
+document.getElementById('label-input')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('label-add-btn')?.click(); }
+});
 
 function showSettings() {
     keyInput.value = localStorage.getItem(API_KEY_STORAGE) || '';
     document.querySelector('[data-settings-status]').textContent = keyInput.value ? 'API Key 已儲存在本機。' : '';
+    renderLabelsInSettings();
     settingsDialog.showModal();
 }
 
 document.querySelectorAll('[data-open-settings]').forEach(button => button.addEventListener('click', showSettings));
-document.querySelector('[data-nav-toggle]').addEventListener('click', () => {
-    document.getElementById('pc-nav').classList.toggle('expanded');
-    showSettings();
-});
+
 document.querySelector('[data-save-key]').addEventListener('click', () => {
     const value = keyInput.value.trim();
     if (!value) {
@@ -629,15 +946,44 @@ document.querySelector('[data-toggle-key]').addEventListener('click', event => {
     event.currentTarget.textContent = keyInput.type === 'password' ? '顯示' : '隱藏';
 });
 
+// === 聊天 ===
+let mediaRecorder = null;
+let recordingStream = null;
+let recordingChunks = [];
+let lastReplyText = '';
+let currentAudioUrl = null;
+let currentAudio = null;
+let chatBusy = false;
+
+function loadChatHistory() {
+    try {
+        const saved = localStorage.getItem(CHAT_STORAGE_KEY) || '[]';
+        const parsed = JSON.parse(saved);
+        const cutoff = Date.now() - CHAT_HISTORY_DAYS * 24 * 60 * 60 * 1000;
+        if (!Array.isArray(parsed)) return [];
+        const seen = new Set();
+        const history = parsed.filter(item => {
+            if (!item || !['user', 'assistant'].includes(item.kind) || typeof item.text !== 'string' || !Number.isFinite(item.timestamp) || item.timestamp < cutoff) return false;
+            const key = `${item.kind}\u0000${item.timestamp}\u0000${item.text}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+        if (history.length !== parsed.length) {
+            try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(history)); } catch {}
+        }
+        return history;
+    } catch { return []; }
+}
+let chatHistory = loadChatHistory();
+
 function setChatStatus(message) { chatStatus.textContent = message; }
 function persistChatHistory() {
     try {
         const cutoff = Date.now() - CHAT_HISTORY_DAYS * 24 * 60 * 60 * 1000;
         chatHistory = chatHistory.filter(item => item.timestamp >= cutoff);
         localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatHistory));
-    } catch {
-        setChatStatus('聊天已顯示，但無法儲存到本機。');
-    }
+    } catch { setChatStatus('聊天已顯示，但無法儲存到本機。'); }
 }
 function addChatMessage(kind, text, timestamp = Date.now()) {
     chatMessages.querySelector('.chat-empty')?.remove();
@@ -685,11 +1031,9 @@ async function geminiRequest(url, key, body) {
 }
 async function askGemini(blob) {
     const key = localStorage.getItem(API_KEY_STORAGE);
-    if (!key) {
-        showSettings();
-        throw new Error('請先在設定填入 Gemini API Key。');
-    }
-    const todosSnapshot = todos.filter(todo => todo.text.trim()).map(todo => ({ id: todo.id, text: todo.text, completed: todo.completed }));
+    if (!key) { showSettings(); throw new Error('請先在設定填入 Gemini API Key。'); }
+    const todosSnapshot = todos.filter(todo => todo.summary.trim())
+        .map(todo => ({ id: todo.id, text: todo.summary, completed: todo.completed }));
     const cutoff = Date.now() - CHAT_HISTORY_DAYS * 24 * 60 * 60 * 1000;
     chatHistory = chatHistory.filter(item => item.timestamp >= cutoff);
     persistChatHistory();
@@ -723,6 +1067,7 @@ async function askGemini(blob) {
     }
     return command;
 }
+
 function applyVoiceCommands(command) {
     const results = [];
     let changed = false;
@@ -734,7 +1079,8 @@ function applyVoiceCommands(command) {
             if (!text) results.push('有一項新增內容不完整，請再告訴我要新增什麼。');
             else {
                 recordUndo(); changed = true;
-                todos.unshift({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, text, completed: false, parentId: null });
+                const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+                todos.unshift({ id, summary: text, ...newTodoBase() });
                 results.push(`已新增「${text}」。`);
             }
         } else if (action.type === 'delete' || action.type === 'update') {
@@ -744,23 +1090,26 @@ function applyVoiceCommands(command) {
             if (action.type === 'delete') {
                 recordUndo(); changed = true;
                 todos = todos.filter(todo => String(todo.id) !== String(target.id) && String(todo.parentId) !== String(target.id));
-                results.push(`已刪除「${target.text}」。`);
+                results.push(`已刪除「${target.summary}」。`);
             } else {
                 const newText = typeof action.new_text === 'string' ? action.new_text.trim() : '';
                 if (!newText) results.push('我還不確定要改成什麼內容，請再說一次。');
-                else if (newText === target.text) results.push(`「${target.text}」目前就是這個內容。`);
+                else if (newText === target.summary) results.push(`「${target.summary}」目前就是這個內容。`);
                 else {
                     recordUndo(); changed = true;
-                    todos = todos.map(todo => String(todo.id) === String(target.id) ? { ...todo, text: newText } : todo);
-                    results.push(`已將「${target.text}」修改為「${newText}」。`);
+                    const now = new Date().toISOString();
+                    todos = todos.map(todo => String(todo.id) === String(target.id) ? { ...todo, summary: newText, lastModified: now } : todo);
+                    results.push(`已將「${target.summary}」修改為「${newText}」。`);
                 }
             }
         } else if (action.type === 'search') {
             const rawQuery = typeof action.query === 'string' ? action.query.trim() : '';
             if (!rawQuery) { results.push('請告訴我要搜尋哪個關鍵字。'); continue; }
             const query = rawQuery.toLocaleLowerCase();
-            const matches = todos.filter(todo => todo.text.toLocaleLowerCase().includes(query));
-            results.push(matches.length ? `搜尋「${rawQuery}」的結果：\n${matches.map(todo => `• ${todo.text}${todo.completed ? '（已完成）' : ''}`).join('\n')}` : `沒有找到符合「${rawQuery}」的待辦。`);
+            const matches = todos.filter(todo => todo.summary.toLocaleLowerCase().includes(query));
+            results.push(matches.length
+                ? `搜尋「${rawQuery}」的結果：\n${matches.map(todo => `• ${todo.summary}${todo.completed ? '（已完成）' : ''}`).join('\n')}`
+                : `沒有找到符合「${rawQuery}」的待辦。`);
         }
     }
     if (changed) { persistTodos(); renderList(); updateHistoryButtons(); }
@@ -768,6 +1117,7 @@ function applyVoiceCommands(command) {
     if (answer) results.push(answer);
     return results.join('\n\n') || '我聽到了。';
 }
+
 async function speakReply(text) {
     currentAudio?.pause();
     currentAudio = null;
@@ -803,6 +1153,7 @@ async function speakReply(text) {
         retryVoiceButton.hidden = false;
     }
 }
+
 async function submitRecording(blob) {
     if (chatBusy) return;
     chatBusy = true;
@@ -815,7 +1166,6 @@ async function submitRecording(blob) {
         lastReplyText = reply;
         addChatMessage('assistant', reply);
         setChatStatus('文字回覆已送達。');
-        // Start TTS only after showing the text response.
         speakReply(reply);
     } catch (error) {
         setChatStatus(error.message);
@@ -826,6 +1176,7 @@ async function submitRecording(blob) {
         if (mediaRecorder?.state !== 'recording') recordButton.disabled = false;
     }
 }
+
 async function startRecording() {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
         setChatStatus('此瀏覽器不支援錄音，或頁面未使用 HTTPS。');
@@ -855,6 +1206,7 @@ async function startRecording() {
         setChatStatus(error.name === 'NotAllowedError' ? '需要允許麥克風權限才能錄音。' : `無法開始錄音：${error.message}`);
     }
 }
+
 document.querySelectorAll('[data-voice-chat]').forEach(button => button.addEventListener('click', () => {
     if (!chatDialog.open) {
         chatDialog.showModal();
@@ -880,9 +1232,27 @@ stopVoiceButton.addEventListener('click', () => {
     setChatStatus('已停止語音播放。');
 });
 
+// === 初始化 ===
 const dateText = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
 document.querySelectorAll('.date-string').forEach(element => { element.textContent = dateText; });
+renderNavActive();
 renderList();
 updateHistoryButtons();
 renderChatHistory();
 scrollChatToBottom();
+
+window.onFirebaseTodosUpdate = function (firebaseTodos) {
+    if (!Array.isArray(firebaseTodos)) return;
+    todos = firebaseTodos
+        .filter(item => item && (typeof item.id === 'string' || typeof item.id === 'number'))
+        .map(migrateTodo);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
+    undoStack = [];
+    redoStack = [];
+    renderList();
+    updateHistoryButtons();
+};
+
+window.onFirebaseFirstLogin = function () {
+    window.StarwishFirebase?.saveTodos(todos);
+};

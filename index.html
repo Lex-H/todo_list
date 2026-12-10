@@ -6,7 +6,11 @@
     <meta name="theme-color" content="#0f0e0e">
     <title>星願清單</title>
     <link rel="stylesheet" href="styles.css">
-    <script src="app.js" defer></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script defer src="firebase.js"></script>
+    <script defer src="app.js"></script>
 </head>
 <body>
     <div id="desktop-ui">
@@ -27,12 +31,37 @@
             </div>
             <aside class="pc-nav-side" id="pc-nav">
                 <nav class="pc-nav-menu" aria-label="主選單">
-                    <button class="pc-nav-item" type="button" data-nav-toggle aria-label="切換側邊欄">
+                    <button class="pc-nav-item pc-nav-view pc-nav-active" type="button" data-view="inbox">
+                        <span class="nav-symbol" aria-hidden="true">⊡</span>
+                        <span class="pc-nav-text">Inbox 蒐集箱</span>
+                    </button>
+                    <button class="pc-nav-item pc-nav-view" type="button" data-view="today">
+                        <span class="nav-symbol" aria-hidden="true">◉</span>
+                        <span class="pc-nav-text">今天</span>
+                    </button>
+                    <button class="pc-nav-item pc-nav-view" type="button" data-view="week">
+                        <span class="nav-symbol" aria-hidden="true">◈</span>
+                        <span class="pc-nav-text">本周</span>
+                    </button>
+                    <button class="pc-nav-item pc-nav-view" type="button" data-view="month">
+                        <span class="nav-symbol" aria-hidden="true">◇</span>
+                        <span class="pc-nav-text">本月</span>
+                    </button>
+                    <button class="pc-nav-item pc-nav-view" type="button" data-view="other">
+                        <span class="nav-symbol" aria-hidden="true">○</span>
+                        <span class="pc-nav-text">其他</span>
+                    </button>
+                    <button class="pc-nav-item pc-nav-view" type="button" data-view="labels">
+                        <span class="nav-symbol" aria-hidden="true">⊞</span>
+                        <span class="pc-nav-text">標籤</span>
+                    </button>
+                    <div class="pc-nav-divider"></div>
+                    <button class="pc-nav-item" type="button" data-open-settings aria-label="設定">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 0 0 2.5 1.1c1.6-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1.1 2.5c1.7.4 1.7 2.9 0 3.4a1.7 1.7 0 0 0-1.1 2.5c.9 1.6-.8 3.3-2.4 2.4a1.7 1.7 0 0 0-2.5 1.1c-.5 1.7-3 1.7-3.4 0a1.7 1.7 0 0 0-2.5-1.1c-1.6.9-3.3-.8-2.4-2.4a1.7 1.7 0 0 0-1.1-2.5c-1.7-.5-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1Z"/><circle cx="12" cy="12" r="3"/></svg>
                         <span class="pc-nav-text">設定</span>
                     </button>
-                    <div class="pc-nav-item" aria-disabled="true"><span class="nav-symbol">◷</span><span class="pc-nav-text">近期提醒</span></div>
-                    <div class="pc-nav-item" aria-disabled="true"><span class="nav-symbol">☆</span><span class="pc-nav-text">收藏項目</span></div>
+                    <button class="pc-nav-item" type="button" data-firebase-login hidden aria-label="登入 Google 帳戶以同步資料"><span class="nav-symbol" aria-hidden="true">☁</span><span class="pc-nav-text">登入同步</span></button>
+                    <button class="pc-nav-item sync-active" type="button" data-firebase-logout hidden aria-label="登出雲端同步"><span class="nav-symbol" aria-hidden="true">✓</span><span class="pc-nav-text">同步中・<span data-sync-name></span></span></button>
                 </nav>
                 <button class="avatar-button desktop-avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar.png" class="avatar" alt="語音對話"></button>
             </aside>
@@ -44,25 +73,107 @@
             <div class="title-group"><span class="title-icon" aria-hidden="true">✓</span><div><h1>星願清單</h1><p class="date-string"></p></div></div>
         </header>
         <main class="mobile-main"><div class="todo-list" data-todo-list></div></main>
-        <div class="mobile-account"><button class="avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar.png" class="avatar" alt="語音對話"></button></div>
+        <div class="view-popup" data-view-popup hidden>
+            <button class="view-popup-item" type="button" data-view="inbox">⊡ Inbox 蒐集箱</button>
+            <button class="view-popup-item" type="button" data-view="today">◉ 今天</button>
+            <button class="view-popup-item" type="button" data-view="week">◈ 本周</button>
+            <button class="view-popup-item" type="button" data-view="month">◇ 本月</button>
+            <button class="view-popup-item" type="button" data-view="other">○ 其他</button>
+            <button class="view-popup-item" type="button" data-view="labels">⊞ 標籤</button>
+        </div>
+        <div class="mobile-account">
+            <button class="view-toggle-btn" type="button" data-view-toggle aria-label="切換視圖">⊞</button>
+            <button class="avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar.png" class="avatar" alt="語音對話"></button>
+        </div>
         <footer class="mobile-footer">
             <nav class="mobile-nav" aria-label="主要導覽">
                 <button class="nav-button" type="button" data-open-settings aria-label="設定"><span aria-hidden="true">⚙</span></button>
+                <button class="nav-button" type="button" data-firebase-login hidden aria-label="登入 Google 帳戶以同步資料"><span aria-hidden="true">☁</span></button>
+                <button class="nav-button sync-active" type="button" data-firebase-logout hidden aria-label="登出雲端同步"><span aria-hidden="true">✓</span></button>
                 <button class="nav-button" type="button" data-undo aria-label="復原" disabled><span aria-hidden="true">↶</span></button>
                 <button class="nav-button" type="button" data-redo aria-label="重做" disabled><span aria-hidden="true">↷</span></button>
                 <button class="mobile-add-button" type="button" data-add-blank aria-label="新增空白任務">＋</button>
             </nav>
         </footer>
     </div>
+
+    <!-- 設定 Dialog -->
     <dialog class="app-dialog settings-dialog" data-settings-dialog>
         <form method="dialog" class="dialog-top"><h2>設定</h2><button class="dialog-close" aria-label="關閉">×</button></form>
         <p class="dialog-description">填入 Gemini API Key，儲存在這台裝置的瀏覽器。</p>
         <label class="field-label" for="api-key-input">Gemini API Key</label>
         <div class="key-field"><input id="api-key-input" type="password" autocomplete="off" placeholder="輸入 API Key"><button type="button" class="secondary-button" data-toggle-key>顯示</button></div>
         <div class="dialog-actions"><button type="button" class="secondary-button" data-clear-key>清除</button><button type="button" class="primary-button" data-save-key>儲存</button></div>
+        <div class="settings-section">
+            <div class="field-label" style="margin-top:20px">主題標籤</div>
+            <div id="labels-list" class="labels-list"></div>
+            <div class="label-add-row">
+                <input id="label-input" type="text" class="label-add-input" placeholder="新增標籤…">
+                <button type="button" class="secondary-button" id="label-add-btn">新增</button>
+            </div>
+        </div>
         <div class="dialog-actions settings-data-actions"><button type="button" class="secondary-button" data-clear-chat>清除過去對話</button><button type="button" class="secondary-button" data-delete-all-todos>刪除所有待辦事項</button></div>
         <p class="dialog-hint" data-settings-status role="status"></p>
     </dialog>
+
+    <!-- 完整編輯 Dialog -->
+    <dialog class="app-dialog edit-dialog" data-edit-dialog>
+        <form method="dialog" class="dialog-top"><h2>完整編輯</h2><button class="dialog-close" aria-label="關閉">×</button></form>
+        <div class="edit-scroll">
+            <label class="field-label" for="edit-summary">標題</label>
+            <input id="edit-summary" type="text" class="edit-field-input" placeholder="任務標題">
+
+            <label class="field-label" for="edit-description">備註</label>
+            <textarea id="edit-description" class="edit-field-textarea" rows="3" placeholder="備註（選填）"></textarea>
+
+            <div class="field-label">時間分類</div>
+            <div class="bucket-options">
+                <label class="bucket-option"><input type="radio" name="timeBucket" value="inbox"> Inbox 蒐集箱</label>
+                <label class="bucket-option"><input type="radio" name="timeBucket" value="today"> 今天</label>
+                <label class="bucket-option"><input type="radio" name="timeBucket" value="week"> 本周</label>
+                <label class="bucket-option"><input type="radio" name="timeBucket" value="month"> 本月</label>
+                <label class="bucket-option"><input type="radio" name="timeBucket" value="other"> 其他</label>
+            </div>
+
+            <div class="field-label">主題標籤</div>
+            <div id="edit-categories" class="edit-categories"></div>
+
+            <div class="edit-row">
+                <div>
+                    <label class="field-label" for="edit-due">截止日</label>
+                    <input id="edit-due" type="date" class="edit-field-input">
+                </div>
+                <div>
+                    <label class="field-label" for="edit-priority">優先度</label>
+                    <select id="edit-priority" class="edit-field-select">
+                        <option value="">無</option>
+                        <option value="1">1 最高</option>
+                        <option value="3">3 高</option>
+                        <option value="5">5 中</option>
+                        <option value="7">7 低</option>
+                        <option value="9">9 最低</option>
+                    </select>
+                </div>
+            </div>
+
+            <label class="field-label" for="edit-dtstart">開始時間</label>
+            <input id="edit-dtstart" type="datetime-local" class="edit-field-input">
+
+            <label class="field-label" for="edit-dtend">結束時間</label>
+            <input id="edit-dtend" type="datetime-local" class="edit-field-input">
+
+            <label class="checkbox-label"><input type="checkbox" id="edit-allday"> 全天事件</label>
+
+            <label class="field-label" for="edit-location">地點</label>
+            <input id="edit-location" type="text" class="edit-field-input" placeholder="地點（選填）">
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="secondary-button" data-edit-cancel>取消</button>
+            <button type="button" class="primary-button" data-edit-save>儲存</button>
+        </div>
+    </dialog>
+
+    <!-- 語音對話 Dialog -->
     <dialog class="app-dialog chat-dialog" data-chat-dialog>
         <div class="dialog-top"><div class="chat-title"><img src="assets/avatar.png" alt=""><div><h2>和星瞳聊聊</h2><p data-chat-status role="status">點擊下方按鈕開始錄音</p></div></div><button type="button" class="dialog-close" data-close-chat aria-label="關閉">×</button></div>
         <div class="chat-messages" data-chat-messages aria-live="polite"><p class="chat-empty">點右下方頭像開始說話，再點一次送出。</p></div>
