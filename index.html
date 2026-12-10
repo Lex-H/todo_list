@@ -15,20 +15,6 @@
 <body>
     <div id="desktop-ui">
         <div class="pc-app-container">
-            <div class="pc-main-content">
-                <header class="pc-header">
-                    <div class="title-group">
-                        <span class="title-icon" aria-hidden="true">✓</span>
-                        <div><h1>星願清單</h1><p class="date-string"></p></div>
-                    </div>
-                </header>
-                <form class="add-form desktop-add-form" data-add-form>
-                    <label class="sr-only" for="desktop-todo-input">新增任務</label>
-                    <input id="desktop-todo-input" name="task" type="text" placeholder="新增一個任務..." autocomplete="off" required>
-                    <button class="add-button" type="submit">新增</button>
-                </form>
-                <main class="task-main"><div class="todo-list" data-todo-list></div></main>
-            </div>
             <aside class="pc-nav-side" id="pc-nav">
                 <nav class="pc-nav-menu" aria-label="主選單">
                     <button class="pc-nav-item pc-nav-view pc-nav-active" type="button" data-view="inbox">
@@ -65,6 +51,20 @@
                 </nav>
                 <button class="avatar-button desktop-avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar.png" class="avatar" alt="語音對話"></button>
             </aside>
+            <div class="pc-main-content">
+                <header class="pc-header">
+                    <div class="title-group">
+                        <span class="title-icon" aria-hidden="true">✓</span>
+                        <div><h1>星願清單</h1><p class="date-string"></p></div>
+                    </div>
+                </header>
+                <form class="add-form desktop-add-form" data-add-form>
+                    <label class="sr-only" for="desktop-todo-input">新增任務</label>
+                    <input id="desktop-todo-input" name="task" type="text" placeholder="新增一個任務..." autocomplete="off" required>
+                    <button class="add-button" type="submit">新增</button>
+                </form>
+                <main class="task-main"><div class="todo-list" data-todo-list></div></main>
+            </div>
         </div>
     </div>
 

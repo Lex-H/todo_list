@@ -43,7 +43,7 @@ h1 { font-size: 28px; line-height: 1.2; }
     flex-direction: column;
     align-items: stretch;
     padding: 20px;
-    border-left: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
     background: var(--sidebar-bg);
 }
 .pc-nav-menu { display: flex; flex: 1; flex-direction: column; gap: 4px; }
@@ -180,6 +180,7 @@ button.pc-nav-item { cursor: pointer; }
 .mobile-add-button { width: 52px; height: 52px; border: 0; border-radius: 16px; background: var(--accent-gold); color: #17120a; font-size: 34px; line-height: 1; box-shadow: 0 6px 18px #0007; cursor: pointer; }
 
 /* ── Shared dialog base ── */
+dialog:not([open]) { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .app-dialog { width: min(92vw, 520px); max-height: min(84vh, 760px); margin: auto; padding: 24px; overflow: hidden; border: 1px solid var(--border-color); border-radius: 20px; background: var(--card-bg); color: var(--text-main); box-shadow: 0 24px 80px #000a; }
 .app-dialog::backdrop { background: #090a10cc; backdrop-filter: blur(5px); }
