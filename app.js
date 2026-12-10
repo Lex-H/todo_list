@@ -541,6 +541,7 @@ function beginEdit(row, todo, caretOffset = todo.summary.length) {
     activeEditInput = input;
     const text = row.querySelector('.item-text');
     text.replaceWith(input);
+    SuggestionDropdown.attachTo(input);
 
     // 完整編輯提示按鈕（插入於 row 之後）
     const hintEl = document.createElement('div');
@@ -576,14 +577,17 @@ function beginEdit(row, todo, caretOffset = todo.summary.length) {
         if (!input.isConnected) return;
         const value = input.value.trim();
         if (save && value) {
-            if (value !== todo.summary) {
+            const { cleanText, finalCategories, unknownTags } = applyHashTagsSync(value, todo.categories || []);
+            const catsDiffer = JSON.stringify(finalCategories.slice().sort()) !== JSON.stringify((todo.categories || []).slice().sort());
+            if (cleanText !== todo.summary || catsDiffer) {
                 recordUndo();
                 const now = new Date().toISOString();
                 todos = todos.map(item => item.id === todo.id
-                    ? { ...item, summary: value, lastModified: now }
+                    ? { ...item, summary: cleanText, categories: finalCategories, lastModified: now }
                     : item);
                 persistTodos();
             }
+            unknownTags.forEach(tag => queueTagToast(todo.id, tag));
         }
         if (activeEditInput === input) {
             activeEditInput = null;
@@ -721,12 +725,14 @@ function saveEditModal() {
     if (!todo) return;
 
     const summaryEl = document.getElementById('edit-summary');
-    const summary = summaryEl.value.trim();
-    if (!summary) { summaryEl.focus(); return; }
+    const rawSummary = summaryEl.value.trim();
+    if (!rawSummary) { summaryEl.focus(); return; }
+    const { cleanText: summary, finalCategories: hashTagCats, unknownTags: hashUnknown } = applyHashTagsSync(rawSummary, []);
 
     const bucketRadio = editDialog.querySelector('input[name="timeBucket"]:checked');
     const timeBucket = bucketRadio?.value || 'inbox';
-    const categories = [...editDialog.querySelectorAll('.cat-chip.selected')].map(b => b.dataset.label);
+    const chipCategories = [...editDialog.querySelectorAll('.cat-chip.selected')].map(b => b.dataset.label);
+    const categories = [...new Set([...chipCategories, ...hashTagCats])];
     const priorityVal = document.getElementById('edit-priority').value;
     const due = document.getElementById('edit-due').value || null;
     const allDay = document.getElementById('edit-allday').checked;
@@ -746,9 +752,11 @@ function saveEditModal() {
         ? { ...t, summary, description, location, dtstart, dtend, due, allDay, timeBucket, categories, priority: priorityVal ? Number(priorityVal) : null, transp, visibility, valarm, sequence: (t.sequence || 0) + 1, lastModified: now }
         : t);
     persistTodos();
+    const savedEditId = currentEditId;
     editDialog.close();
     currentEditId = null;
     renderList();
+    hashUnknown.forEach(tag => queueTagToast(savedEditId, tag));
 }
 
 document.querySelector('[data-edit-save]')?.addEventListener('click', saveEditModal);
@@ -908,12 +916,81 @@ function addBlankTodoAfter(todoId, listContainer) {
     if (row) beginEdit(row, blankTodo);
 }
 
-function addTodo(text) {
+// === #標籤解析 ===
+function parseHashTags(text) {
+    const tags = [];
+    const cleanText = text
+        .replace(/(^|\s)#(\S+)/g, (_, space, tag) => { if (tag) tags.push(tag); return space; })
+        .replace(/\s+/g, ' ')
+        .trim();
+    return { cleanText, tags };
+}
+
+function applyHashTagsSync(rawText, currentCategories) {
+    const { cleanText, tags } = parseHashTags(rawText);
+    if (!tags.length) return { cleanText, finalCategories: [...currentCategories], unknownTags: [] };
+    const knownTags = tags.filter(t => userLabels.includes(t));
+    const unknownTags = tags.filter(t => !userLabels.includes(t));
+    const finalCategories = [...new Set([...currentCategories, ...knownTags])];
+    return { cleanText, finalCategories, unknownTags };
+}
+
+let _tagToastQueue = [];
+let _tagToastActive = false;
+
+function queueTagToast(todoId, tagName) {
+    _tagToastQueue.push({ todoId, tagName });
+    if (!_tagToastActive) processTagToastQueue();
+}
+
+function processTagToastQueue() {
+    if (!_tagToastQueue.length) { _tagToastActive = false; return; }
+    _tagToastActive = true;
+    const { todoId, tagName } = _tagToastQueue.shift();
+    showTagConfirmToast(todoId, tagName, processTagToastQueue);
+}
+
+function showTagConfirmToast(todoId, tagName, onComplete) {
+    const container = document.getElementById('tag-toast-container');
+    const toast = document.createElement('div');
+    toast.className = 'tag-confirm-toast';
+    toast.innerHTML = `<span>發現新標籤 <strong>#${tagName}</strong>，要加入清單嗎？</span><div class="toast-actions"><button class="toast-btn-add" type="button">新增</button><button class="toast-btn-skip" type="button">略過</button></div>`;
+    let resolved = false;
+    let timer;
+    const resolve = doAdd => {
+        if (resolved) return;
+        resolved = true;
+        clearTimeout(timer);
+        if (doAdd) {
+            addLabel(tagName);
+            const idx = todos.findIndex(t => String(t.id) === String(todoId));
+            if (idx !== -1 && !todos[idx].categories.includes(tagName)) {
+                todos = todos.map((t, i) => i === idx
+                    ? { ...t, categories: [...t.categories, tagName], lastModified: new Date().toISOString() }
+                    : t);
+                persistTodos();
+                renderList();
+            }
+        }
+        toast.classList.add('toast-leaving');
+        setTimeout(() => { toast.remove(); onComplete(); }, 300);
+    };
+    toast.querySelector('.toast-btn-add').addEventListener('click', () => resolve(true));
+    toast.querySelector('.toast-btn-skip').addEventListener('click', () => resolve(false));
+    timer = setTimeout(() => resolve(false), 5000);
+    container.append(toast);
+    requestAnimationFrame(() => toast.classList.add('toast-visible'));
+}
+
+function addTodo(text, extraCategories = []) {
     recordUndo();
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    todos.unshift({ id, summary: text, ...newTodoBase() });
+    const base = newTodoBase();
+    const categories = [...new Set([...base.categories, ...extraCategories])];
+    todos.unshift({ id, summary: text, ...base, categories });
     persistTodos();
     renderList();
+    return id;
 }
 
 function toggleTodo(id) {
@@ -947,7 +1024,9 @@ document.querySelectorAll('[data-add-form]').forEach(form => {
         const input = form.elements.task;
         const text = input.value.trim();
         if (!text) return;
-        addTodo(text);
+        const { cleanText: ct, finalCategories: fc, unknownTags: ut } = applyHashTagsSync(text, []);
+        const newId = addTodo(ct, fc);
+        ut.forEach(tag => queueTagToast(newId, tag));
         input.value = '';
         input.focus();
     });
@@ -1385,12 +1464,105 @@ stopVoiceButton.addEventListener('click', () => {
     setChatStatus('已停止語音播放。');
 });
 
+// === 自動完成建議下拉 ===
+const SuggestionDropdown = (() => {
+    const dropdown = document.getElementById('suggestion-dropdown');
+    let currentInput = null;
+    let activeIndex = -1;
+    let currentSuggestions = [];
+
+    function getSuggestions(query) {
+        if (!query.trim()) return [];
+        const q = query.trim().toLowerCase();
+        const hashIdx = query.lastIndexOf('#');
+        let labelSuggestions = [];
+        if (hashIdx !== -1) {
+            const tagQuery = query.slice(hashIdx + 1).toLowerCase();
+            const prefix = query.slice(0, hashIdx);
+            labelSuggestions = userLabels
+                .filter(l => l.toLowerCase().includes(tagQuery) && l.toLowerCase() !== tagQuery.toLowerCase())
+                .map(l => ({ text: prefix + '#' + l, type: 'label' }))
+                .slice(0, 3);
+        }
+        const titleSuggestions = [...new Set(
+            todos.map(t => t.summary)
+                .filter(s => s && s.toLowerCase().includes(q) && s.toLowerCase() !== q.toLowerCase())
+        )].map(s => ({ text: s, type: 'title' })).slice(0, 8 - labelSuggestions.length);
+        return [...labelSuggestions, ...titleSuggestions];
+    }
+
+    function positionDropdown() {
+        if (!currentInput || dropdown.hidden) return;
+        const rect = currentInput.getBoundingClientRect();
+        dropdown.style.left = rect.left + 'px';
+        dropdown.style.top = (rect.bottom + 4) + 'px';
+        dropdown.style.width = Math.max(rect.width, 220) + 'px';
+    }
+
+    function render(suggestions) {
+        dropdown.replaceChildren();
+        currentSuggestions = suggestions;
+        activeIndex = -1;
+        if (!suggestions.length) { dropdown.hidden = true; return; }
+        suggestions.forEach((item, i) => {
+            const el = document.createElement('div');
+            el.className = 'suggestion-item' + (item.type === 'label' ? ' suggestion-label' : '');
+            el.textContent = item.text;
+            el.addEventListener('mousedown', e => { e.preventDefault(); selectItem(i); });
+            dropdown.append(el);
+        });
+        dropdown.hidden = false;
+        positionDropdown();
+    }
+
+    function hide() {
+        dropdown.hidden = true;
+        activeIndex = -1;
+        currentSuggestions = [];
+    }
+
+    function setActive(index) {
+        const items = dropdown.querySelectorAll('.suggestion-item');
+        items.forEach((el, i) => el.classList.toggle('active', i === index));
+        activeIndex = index;
+    }
+
+    function selectItem(index) {
+        const item = currentSuggestions[index];
+        if (!item || !currentInput) return;
+        currentInput.value = item.text;
+        currentInput.dispatchEvent(new Event('input', { bubbles: true }));
+        hide();
+        currentInput.focus();
+    }
+
+    function attachTo(input) {
+        input.addEventListener('input', () => { currentInput = input; render(getSuggestions(input.value)); });
+        input.addEventListener('keydown', e => {
+            if (dropdown.hidden) return;
+            const count = currentSuggestions.length;
+            if (e.key === 'ArrowDown') { e.preventDefault(); setActive((activeIndex + 1) % count); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((activeIndex - 1 + count) % count); }
+            else if (e.key === 'Enter' && activeIndex >= 0) { e.preventDefault(); e.stopImmediatePropagation(); selectItem(activeIndex); }
+            else if (e.key === 'Escape') { hide(); }
+        }, true);
+        input.addEventListener('blur', () => setTimeout(hide, 150));
+        input.addEventListener('focus', () => { currentInput = input; });
+    }
+
+    window.addEventListener('resize', positionDropdown);
+    window.addEventListener('scroll', positionDropdown, true);
+
+    return { attachTo, hide };
+})();
+
 // === 初始化 ===
 const dateText = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
 document.querySelectorAll('.date-string').forEach(element => { element.textContent = dateText; });
 renderNavActive();
 renderList();
 updateHistoryButtons();
+SuggestionDropdown.attachTo(document.getElementById('desktop-todo-input'));
 renderChatHistory();
 scrollChatToBottom();
 
