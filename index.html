@@ -42,6 +42,15 @@
                         <span class="pc-nav-text">標籤</span>
                     </button>
                     <div class="pc-nav-divider"></div>
+                    <button class="pc-nav-item" type="button" data-undo disabled aria-label="上一步">
+                        <span class="nav-symbol" aria-hidden="true">↶</span>
+                        <span class="pc-nav-text">上一步</span>
+                    </button>
+                    <button class="pc-nav-item" type="button" data-redo disabled aria-label="下一步">
+                        <span class="nav-symbol" aria-hidden="true">↷</span>
+                        <span class="pc-nav-text">下一步</span>
+                    </button>
+                    <div class="pc-nav-divider"></div>
                     <button class="pc-nav-item" type="button" data-open-settings aria-label="設定">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 0 0 2.5 1.1c1.6-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1.1 2.5c1.7.4 1.7 2.9 0 3.4a1.7 1.7 0 0 0-1.1 2.5c.9 1.6-.8 3.3-2.4 2.4a1.7 1.7 0 0 0-2.5 1.1c-.5 1.7-3 1.7-3.4 0a1.7 1.7 0 0 0-2.5-1.1c-1.6.9-3.3-.8-2.4-2.4a1.7 1.7 0 0 0-1.1-2.5c-1.7-.5-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1Z"/><circle cx="12" cy="12" r="3"/></svg>
                         <span class="pc-nav-text">設定</span>
@@ -253,6 +262,8 @@
     <div id="suggestion-dropdown" hidden></div>
     <!-- 標籤確認 Toast 容器 -->
     <div id="tag-toast-container"></div>
+    <!-- 視圖移動通知 Toast 容器 -->
+    <div id="view-change-toast-container"></div>
 
     <!-- 語音對話 Dialog -->
     <dialog class="app-dialog chat-dialog" data-chat-dialog>

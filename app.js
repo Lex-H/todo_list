@@ -99,14 +99,14 @@ const listContainers = [...document.querySelectorAll('[data-todo-list]')];
 // === Undo / Redo ===
 function recordUndo() {
     undoStack.push(JSON.stringify(todos));
-    if (undoStack.length > 100) undoStack.shift();
+    if (undoStack.length > 20) undoStack.shift();
     redoStack = [];
     updateHistoryButtons();
 }
 
 function updateHistoryButtons() {
-    document.querySelector('[data-undo]').disabled = undoStack.length === 0;
-    document.querySelector('[data-redo]').disabled = redoStack.length === 0;
+    document.querySelectorAll('[data-undo]').forEach(b => { b.disabled = undoStack.length === 0; });
+    document.querySelectorAll('[data-redo]').forEach(b => { b.disabled = redoStack.length === 0; });
 }
 
 function undo() {
@@ -561,6 +561,32 @@ function beginEdit(row, todo, caretOffset = todo.summary.length) {
         descEl.textContent = todo.description;
         hintEl.append(descEl);
     }
+    if (userLabels.length) {
+        const quickLabelsRow = document.createElement('div');
+        quickLabelsRow.className = 'hint-quick-labels';
+        userLabels.forEach(label => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = `cat-chip${todo.categories.includes(label) ? ' selected' : ''}`;
+            chip.textContent = label;
+            chip.addEventListener('mousedown', e => {
+                e.preventDefault();
+                const prevCats = [...todo.categories];
+                recordUndo();
+                const idx = todo.categories.indexOf(label);
+                if (idx === -1) todo.categories.push(label);
+                else todo.categories.splice(idx, 1);
+                persistTodos();
+                const added = todo.categories.filter(c => !prevCats.includes(c));
+                const removed = prevCats.filter(c => !todo.categories.includes(c));
+                added.forEach(l => showViewChangeToast(`任務已加入「${l}」`));
+                removed.forEach(l => showViewChangeToast(`任務已從「${l}」移除`));
+                chip.classList.toggle('selected', todo.categories.includes(label));
+            });
+            quickLabelsRow.append(chip);
+        });
+        hintEl.append(quickLabelsRow);
+    }
     const actionsRow = document.createElement('div');
     actionsRow.className = 'hint-actions';
     actionsRow.append(viewBtn, fullEditBtn);
@@ -723,6 +749,8 @@ function saveEditModal() {
     if (!currentEditId) return;
     const todo = todos.find(t => String(t.id) === currentEditId);
     if (!todo) return;
+    const prevBucket = todo.timeBucket;
+    const prevCats = [...(todo.categories || [])];
 
     const summaryEl = document.getElementById('edit-summary');
     const rawSummary = summaryEl.value.trim();
@@ -756,6 +784,11 @@ function saveEditModal() {
     editDialog.close();
     currentEditId = null;
     renderList();
+    const vcMessages = [];
+    if (prevBucket !== timeBucket) vcMessages.push(`移至「${TIME_BUCKET_LABELS[timeBucket] || timeBucket}」`);
+    categories.filter(c => !prevCats.includes(c)).forEach(l => vcMessages.push(`加入「${l}」`));
+    prevCats.filter(c => !categories.includes(c)).forEach(l => vcMessages.push(`移除「${l}」`));
+    if (vcMessages.length) showViewChangeToast(`任務已${vcMessages.join('、')}`);
     hashUnknown.forEach(tag => queueTagToast(savedEditId, tag));
 }
 
@@ -982,6 +1015,52 @@ function showTagConfirmToast(todoId, tagName, onComplete) {
     requestAnimationFrame(() => toast.classList.add('toast-visible'));
 }
 
+// === 視圖移動通知 Toast ===
+let _vcToastTimer = null;
+let _vcToastEl = null;
+
+function hideViewChangeToast() {
+    if (!_vcToastEl) return;
+    clearTimeout(_vcToastTimer);
+    const el = _vcToastEl;
+    _vcToastEl = null;
+    el.classList.remove('toast-visible');
+    el.classList.add('toast-leaving');
+    setTimeout(() => el.remove(), 250);
+}
+
+function showViewChangeToast(message) {
+    hideViewChangeToast();
+    const container = document.getElementById('view-change-toast-container');
+    if (!container) return;
+    const toast = document.createElement('div');
+    toast.className = 'view-change-toast';
+    const msgEl = document.createElement('span');
+    msgEl.className = 'vc-toast-msg';
+    msgEl.textContent = message;
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'vc-toast-undo';
+    undoBtn.textContent = '撤銷';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'vc-toast-close';
+    closeBtn.setAttribute('aria-label', '關閉');
+    closeBtn.textContent = '×';
+    toast.append(msgEl, undoBtn, closeBtn);
+    undoBtn.addEventListener('click', () => { hideViewChangeToast(); undo(); });
+    closeBtn.addEventListener('click', () => hideViewChangeToast());
+    let touchStartX = 0;
+    toast.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
+    toast.addEventListener('touchend', e => {
+        if (Math.abs(e.changedTouches[0].clientX - touchStartX) > 60) hideViewChangeToast();
+    }, { passive: true });
+    _vcToastEl = toast;
+    container.append(toast);
+    requestAnimationFrame(() => toast.classList.add('toast-visible'));
+    _vcToastTimer = setTimeout(hideViewChangeToast, 3000);
+}
+
 function addTodo(text, extraCategories = []) {
     recordUndo();
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -1033,8 +1112,8 @@ document.querySelectorAll('[data-add-form]').forEach(form => {
 });
 
 document.querySelector('[data-add-blank]').addEventListener('click', addBlankTodo);
-document.querySelector('[data-undo]').addEventListener('click', undo);
-document.querySelector('[data-redo]').addEventListener('click', redo);
+document.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', undo));
+document.querySelectorAll('[data-redo]').forEach(b => b.addEventListener('click', redo));
 
 // === 視圖導覽事件 ===
 document.querySelectorAll('.pc-nav-view').forEach(btn => {
