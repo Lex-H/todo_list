@@ -1,7 +1,42 @@
-// === 常數與儲存 ===
+﻿// === 常數與儲存 ===
 const STORAGE_KEY = 'starwish_todos';
 const LABELS_KEY = 'starwish_labels';
 const DEFAULT_LABELS = ['個人', '工作', '學習', '健康', '家庭', '朋友', '點子'];
+
+// === launch 展示版設定 ===
+const IS_LAUNCH = true;
+const LAUNCH_DAILY_LIMIT = 3;
+const LAUNCH_AD_REWARD = 3;
+
+function getLaunchUsage() {
+    const today = new Date().toDateString();
+    const stored = JSON.parse(localStorage.getItem('launch_usage') || '{}');
+    if (stored.date !== today) return { date: today, used: 0, bonus: 0 };
+    return stored;
+}
+function saveLaunchUsage(usage) {
+    localStorage.setItem('launch_usage', JSON.stringify(usage));
+}
+function canUseAI() {
+    if (!IS_LAUNCH) return true;
+    const { used, bonus } = getLaunchUsage();
+    return used < LAUNCH_DAILY_LIMIT + (bonus || 0);
+}
+function recordAIUse() {
+    const usage = getLaunchUsage();
+    usage.used = (usage.used || 0) + 1;
+    saveLaunchUsage(usage);
+}
+function rewardFromAd() {
+    const usage = getLaunchUsage();
+    usage.bonus = (usage.bonus || 0) + LAUNCH_AD_REWARD;
+    saveLaunchUsage(usage);
+}
+function getLaunchUsageText() {
+    const { used, bonus } = getLaunchUsage();
+    const total = LAUNCH_DAILY_LIMIT + (bonus || 0);
+    return `今日已使用 ${used} / ${total} 次`;
+}
 const TIME_BUCKET_LABELS = {
     today: '今天', week: '本周', month: '本月', other: '其他', inbox: 'Inbox 蒐集箱'
 };
@@ -51,8 +86,14 @@ function migrateTodo(item) {
 }
 
 const starterTodos = [
-    { id: 1, text: '歡迎使用星願清單', completed: false, parentId: null },
-    { id: 2, text: '點擊核取方塊完成任務', completed: true, parentId: null }
+    { id: 1, summary: '歡迎使用星願清單 ✨', completed: false, parentId: null, timeBucket: 'inbox', categories: [] },
+    { id: 2, summary: '點擊核取方塊完成任務', completed: true, parentId: null, timeBucket: 'inbox', categories: [] },
+    { id: 3, summary: '跑步 30 分鐘', completed: false, parentId: null, timeBucket: 'today', categories: ['健康'] },
+    { id: 4, summary: '回覆未讀工作信件', completed: true, parentId: null, timeBucket: 'today', categories: ['工作'] },
+    { id: 5, summary: '準備週報簡報', completed: false, parentId: null, timeBucket: 'week', categories: ['工作'] },
+    { id: 6, summary: '和朋友相約吃飯', completed: false, parentId: null, timeBucket: 'week', categories: ['朋友'] },
+    { id: 7, summary: '整理衣櫥換季', completed: false, parentId: null, timeBucket: 'month', categories: ['個人'] },
+    { id: 8, summary: '規劃下次旅遊行程', completed: false, parentId: null, timeBucket: 'inbox', categories: ['點子'] },
 ].map(migrateTodo);
 
 function loadTodos() {
@@ -1794,7 +1835,14 @@ async function startRecording() {
 }
 
 document.querySelectorAll('[data-voice-chat]').forEach(button => button.addEventListener('click', () => {
+    if (IS_LAUNCH && !canUseAI()) {
+        const adDialog = document.querySelector('[data-ad-reward-dialog]');
+        adDialog.querySelector('[data-ad-usage-text]').textContent = getLaunchUsageText();
+        adDialog.showModal();
+        return;
+    }
     if (!chatDialog.open) {
+        recordAIUse();
         chatDialog.showModal();
         scrollChatToBottom();
         startRecording();
@@ -1936,3 +1984,25 @@ window.onFirebaseTodosUpdate = function (firebaseTodos) {
 window.onFirebaseFirstLogin = function () {
     window.StarwishFirebase?.saveTodos(todos);
 };
+
+
+// === launch 廣告換額度 ===
+if (IS_LAUNCH) {
+    document.querySelectorAll('[data-close-ad-dialog]').forEach(btn => {
+        btn.addEventListener('click', () => document.querySelector('[data-ad-reward-dialog]').close());
+    });
+    document.querySelector('[data-watch-ad]').addEventListener('click', () => {
+        const adDialog = document.querySelector('[data-ad-reward-dialog]');
+        // TODO: 替換為真實廣告 SDK，例如 Google AdSense Rewarded Ad:
+        // adBreak({ type: 'reward', name: 'ai_reward', adViewed: () => { rewardFromAd(); continueToChat(); } });
+        rewardFromAd();
+        adDialog.querySelector('[data-ad-usage-text]').textContent = `已獲得 ${LAUNCH_AD_REWARD} 次額度，請稍候…`;
+        setTimeout(() => {
+            adDialog.close();
+            recordAIUse();
+            chatDialog.showModal();
+            scrollChatToBottom();
+            startRecording();
+        }, 1000);
+    });
+}
