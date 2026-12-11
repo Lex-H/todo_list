@@ -126,10 +126,131 @@ function redo() {
 function persistTodos() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
     window.StarwishFirebase?.saveTodos(todos);
+    _scheduleFsPersist();
 }
 
 function persistLabels() {
     try { localStorage.setItem(LABELS_KEY, JSON.stringify(userLabels)); } catch {}
+    _scheduleFsPersist();
+}
+
+// === 本機檔案儲存 (File System Access API + IndexedDB) ===
+const _FS_IDB = 'starwish_fs_db';
+const _FS_STORE = 'handles';
+const _FS_KEY = 'dataFile';
+let fsHandle = null;
+let _fsPersistTimer = null;
+
+function _idbOpen() {
+    return new Promise((res, rej) => {
+        const req = indexedDB.open(_FS_IDB, 1);
+        req.onupgradeneeded = e => e.target.result.createObjectStore(_FS_STORE);
+        req.onsuccess = e => res(e.target.result);
+        req.onerror = () => rej(req.error);
+    });
+}
+async function _idbGet() {
+    try { const db = await _idbOpen(); return await new Promise((res, rej) => { const r = db.transaction(_FS_STORE).objectStore(_FS_STORE).get(_FS_KEY); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }); } catch { return null; }
+}
+async function _idbSet(handle) {
+    try { const db = await _idbOpen(); await new Promise((res, rej) => { const r = db.transaction(_FS_STORE,'readwrite').objectStore(_FS_STORE).put(handle, _FS_KEY); r.onsuccess = res; r.onerror = () => rej(r.error); }); } catch {}
+}
+async function _idbDel() {
+    try { const db = await _idbOpen(); await new Promise((res, rej) => { const r = db.transaction(_FS_STORE,'readwrite').objectStore(_FS_STORE).delete(_FS_KEY); r.onsuccess = res; r.onerror = () => rej(r.error); }); } catch {}
+}
+
+function _updateFsUI() {
+    const info = document.getElementById('fs-file-info');
+    const btn = document.getElementById('fs-link-btn');
+    if (!info || !btn) return;
+    if (fsHandle === 'lost') {
+        info.textContent = '⚠️ 需要重新授權才能繼續寫入';
+        info.className = 'fs-warn';
+        btn.textContent = '重新授權';
+        btn.dataset.fsAction = 'relink';
+    } else if (fsHandle) {
+        info.textContent = '💾 ' + (fsHandle.name || 'starwish-data.json');
+        info.className = 'fs-linked';
+        btn.textContent = '取消連結';
+        btn.dataset.fsAction = 'unlink';
+    } else {
+        info.textContent = '使用瀏覽器暫存';
+        info.className = '';
+        btn.textContent = '啟用本機儲存';
+        btn.dataset.fsAction = 'link';
+    }
+}
+
+async function _writeFsData() {
+    if (!fsHandle || fsHandle === 'lost') return;
+    try {
+        const perm = await fsHandle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') { fsHandle = 'lost'; _updateFsUI(); return; }
+        const writable = await fsHandle.createWritable();
+        await writable.write(JSON.stringify({ version: 1, savedAt: new Date().toISOString(), todos, labels: userLabels }, null, 2));
+        await writable.close();
+    } catch (e) { console.warn('[starwish] fs write error', e); }
+}
+
+function _scheduleFsPersist() {
+    clearTimeout(_fsPersistTimer);
+    _fsPersistTimer = setTimeout(_writeFsData, 600);
+}
+
+async function linkLocalFile() {
+    if (!window.showSaveFilePicker) return;
+    try {
+        const h = await window.showSaveFilePicker({
+            suggestedName: 'starwish-data.json',
+            types: [{ description: 'JSON 資料', accept: { 'application/json': ['.json'] } }],
+        });
+        fsHandle = h;
+        await _idbSet(h);
+        await _writeFsData();
+        _updateFsUI();
+        setSettingsStatus('已啟用本機儲存：' + h.name);
+    } catch (e) { if (e.name !== 'AbortError') console.warn('[starwish] linkLocalFile', e); }
+}
+
+async function unlinkLocalFile() {
+    fsHandle = null;
+    await _idbDel();
+    _updateFsUI();
+    setSettingsStatus('已取消本機儲存，改用瀏覽器暫存。');
+}
+
+async function relinkLocalFile() {
+    const h = await _idbGet();
+    if (!h) { fsHandle = null; _updateFsUI(); return; }
+    try {
+        const perm = await h.requestPermission({ mode: 'readwrite' });
+        if (perm === 'granted') { fsHandle = h; _updateFsUI(); await _writeFsData(); setSettingsStatus('重新授權成功。'); }
+    } catch {}
+}
+
+async function initFileStorage() {
+    if (!window.showSaveFilePicker) { _updateFsUI(); return; }
+    const h = await _idbGet();
+    if (!h) { _updateFsUI(); return; }
+    try {
+        const perm = await h.queryPermission({ mode: 'readwrite' });
+        if (perm === 'granted') {
+            // 本機檔案優先 — 覆蓋 localStorage 資料
+            const file = await h.getFile();
+            const data = JSON.parse(await file.text());
+            if (data && Array.isArray(data.todos)) {
+                todos = data.todos.map(migrateTodo);
+                if (Array.isArray(data.labels)) userLabels = data.labels.filter(l => typeof l === 'string' && l.trim());
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
+                try { localStorage.setItem(LABELS_KEY, JSON.stringify(userLabels)); } catch {}
+                renderList();
+            }
+            fsHandle = h;
+        } else {
+            fsHandle = 'lost';
+        }
+    } catch { fsHandle = 'lost'; }
+    _updateFsUI();
 }
 
 // === 排序與過濾 ===
@@ -1200,10 +1321,20 @@ document.getElementById('label-input')?.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); document.getElementById('label-add-btn')?.click(); }
 });
 
+function setSettingsStatus(msg) {
+    document.querySelector('[data-settings-status]').textContent = msg;
+}
+
 function showSettings() {
     keyInput.value = localStorage.getItem(API_KEY_STORAGE) || '';
-    document.querySelector('[data-settings-status]').textContent = keyInput.value ? 'API Key 已儲存在本機。' : '';
+    setSettingsStatus(keyInput.value ? 'API Key 已儲存在本機。' : '');
     renderLabelsInSettings();
+    _updateFsUI();
+    // 第一次開啟設定且支援本機儲存 → 自動彈出選擇對話框
+    if (!localStorage.getItem('_sw_fs_prompted') && window.showSaveFilePicker && !fsHandle) {
+        localStorage.setItem('_sw_fs_prompted', '1');
+        setTimeout(linkLocalFile, 300);
+    }
     settingsDialog.showModal();
 }
 
@@ -1211,24 +1342,20 @@ document.querySelectorAll('[data-open-settings]').forEach(button => button.addEv
 
 document.querySelector('[data-save-key]').addEventListener('click', () => {
     const value = keyInput.value.trim();
-    if (!value) {
-        document.querySelector('[data-settings-status]').textContent = '請先輸入 API Key。';
-        keyInput.focus();
-        return;
-    }
+    if (!value) { setSettingsStatus('請先輸入 API Key。'); keyInput.focus(); return; }
     localStorage.setItem(API_KEY_STORAGE, value);
-    document.querySelector('[data-settings-status]').textContent = '已自動儲存在這台裝置。';
+    setSettingsStatus('已自動儲存在這台裝置。');
 });
 keyInput.addEventListener('input', () => {
     if (keyInput.value.trim()) {
         localStorage.setItem(API_KEY_STORAGE, keyInput.value.trim());
-        document.querySelector('[data-settings-status]').textContent = '輸入內容已自動儲存在這台裝置。';
+        setSettingsStatus('輸入內容已自動儲存在這台裝置。');
     }
 });
 document.querySelector('[data-clear-key]').addEventListener('click', () => {
     localStorage.removeItem(API_KEY_STORAGE);
     keyInput.value = '';
-    document.querySelector('[data-settings-status]').textContent = '已清除本機 API Key。';
+    setSettingsStatus('已清除本機 API Key。');
 });
 document.querySelector('[data-clear-chat]').addEventListener('click', () => {
     if (!window.confirm('確定要清除過去的聊天對話嗎？')) return;
@@ -1240,7 +1367,7 @@ document.querySelector('[data-clear-chat]').addEventListener('click', () => {
     empty.className = 'chat-empty';
     empty.textContent = '點右下方頭像開始說話，再點一次送出。';
     chatMessages.append(empty);
-    document.querySelector('[data-settings-status]').textContent = '已清除過去對話。';
+    setSettingsStatus('已清除過去對話。');
 });
 document.querySelector('[data-delete-all-todos]').addEventListener('click', () => {
     if (!window.confirm('確定要刪除所有待辦事項嗎？')) return;
@@ -1250,11 +1377,159 @@ document.querySelector('[data-delete-all-todos]').addEventListener('click', () =
     persistTodos();
     renderList();
     updateHistoryButtons();
-    document.querySelector('[data-settings-status]').textContent = '已刪除所有待辦事項。';
+    setSettingsStatus('已刪除所有待辦事項。');
+});
+
+document.getElementById('fs-link-btn')?.addEventListener('click', async () => {
+    const action = document.getElementById('fs-link-btn').dataset.fsAction;
+    if (action === 'unlink') await unlinkLocalFile();
+    else if (action === 'relink') await relinkLocalFile();
+    else await linkLocalFile();
 });
 document.querySelector('[data-toggle-key]').addEventListener('click', event => {
     keyInput.type = keyInput.type === 'password' ? 'text' : 'password';
     event.currentTarget.textContent = keyInput.type === 'password' ? '顯示' : '隱藏';
+});
+
+// === 匯入 / 匯出 ===
+function _triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+}
+
+function exportJSON() {
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const data = { version: 1, exportedAt: new Date().toISOString(), todos, labels: userLabels };
+    _triggerDownload(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `starwish-${dateStr}.json`);
+    setSettingsStatus(`已匯出 ${todos.length} 筆任務。`);
+}
+
+function importJSON(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+        try {
+            const data = JSON.parse(e.target.result);
+            if (!Array.isArray(data.todos)) throw new Error('格式錯誤');
+            recordUndo();
+            todos = data.todos.map(migrateTodo);
+            if (Array.isArray(data.labels)) { userLabels = data.labels.filter(l => typeof l === 'string' && l.trim()); persistLabels(); }
+            persistTodos(); renderList();
+            setSettingsStatus(`已匯入 ${todos.length} 筆任務。`);
+        } catch { setSettingsStatus('匯入失敗：格式不正確。'); }
+    };
+    reader.readAsText(file);
+}
+
+function _icalEscape(s) { return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n'); }
+function _icalUnescape(s) { return s.replace(/\\n/gi,'\n').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\'); }
+function _toIcalDT(iso) { if (!iso) return null; return iso.replace(/[-:]/g,'').replace(/\.\d+/,'').replace(/Z$/,'Z'); }
+function _fromIcalDT(s) {
+    if (!s) return null;
+    const m = s.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?/);
+    if (!m) return null;
+    if (!m[4]) return `${m[1]}-${m[2]}-${m[3]}`;
+    return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7]||''}`;
+}
+function _fromIcalDue(s) {
+    const clean = (s || '').split(';')[0].replace(/VALUE=DATE:/i,'');
+    if (clean.length === 8) return `${clean.slice(0,4)}-${clean.slice(4,6)}-${clean.slice(6,8)}`;
+    return _fromIcalDT(clean)?.slice(0,10) || null;
+}
+function _foldLine(line) {
+    const bytes = new TextEncoder().encode(line);
+    if (bytes.length <= 75) return line;
+    const parts = []; let pos = 0;
+    while (pos < line.length) { parts.push((parts.length ? ' ' : '') + line.slice(pos, pos+74)); pos += 74; }
+    return parts.join('\r\n');
+}
+
+function exportIcal() {
+    const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Starwish//Todo List//ZH','CALSCALE:GREGORIAN'];
+    for (const t of todos) {
+        lines.push('BEGIN:VTODO');
+        lines.push(`UID:${t.uid||t.id+'@starwish'}`);
+        const dtstamp = _toIcalDT(t.created||new Date().toISOString());
+        lines.push(`DTSTAMP:${dtstamp}`);
+        lines.push(`CREATED:${dtstamp}`);
+        lines.push(`LAST-MODIFIED:${_toIcalDT(t.lastModified||new Date().toISOString())}`);
+        lines.push(_foldLine(`SUMMARY:${_icalEscape(t.summary||'')}`));
+        if (t.description) lines.push(_foldLine(`DESCRIPTION:${_icalEscape(t.description)}`));
+        if (t.location) lines.push(_foldLine(`LOCATION:${_icalEscape(t.location)}`));
+        if (t.due) lines.push(`DUE;VALUE=DATE:${t.due.replace(/-/g,'')}`);
+        if (t.dtstart) lines.push(`DTSTART:${_toIcalDT(t.dtstart)}`);
+        if (t.dtend) lines.push(`DTEND:${_toIcalDT(t.dtend)}`);
+        lines.push(`STATUS:${t.status||(t.completed?'COMPLETED':'NEEDS-ACTION')}`);
+        if (t.priority) lines.push(`PRIORITY:${t.priority}`);
+        if (t.percentComplete !== undefined) lines.push(`PERCENT-COMPLETE:${t.percentComplete}`);
+        if (t.categories?.length) lines.push(`CATEGORIES:${t.categories.map(_icalEscape).join(',')}`);
+        if (t.rrule) lines.push(`RRULE:${t.rrule}`);
+        if (t.completedAt) lines.push(`COMPLETED:${_toIcalDT(t.completedAt)}`);
+        (t.valarm||[]).forEach(a => { lines.push('BEGIN:VALARM',`TRIGGER:${a.trigger}`,`ACTION:${a.action||'DISPLAY'}`,'END:VALARM'); });
+        lines.push('END:VTODO');
+    }
+    lines.push('END:VCALENDAR');
+    const dateStr = new Date().toISOString().slice(0,10);
+    _triggerDownload(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}), `starwish-${dateStr}.ics`);
+    setSettingsStatus(`已匯出 ${todos.length} 筆任務 (.ics)。`);
+}
+
+function _parseIcalBlock(block) {
+    const lines = block.replace(/\r\n[ \t]/g,'').replace(/\n[ \t]/g,'').split(/\r\n|\n/);
+    const f = {};
+    for (const line of lines) {
+        const sep = line.indexOf(':');
+        if (sep < 1) continue;
+        const key = line.slice(0,sep).split(';')[0].toUpperCase();
+        f[key] = line.slice(sep+1);
+    }
+    if (!f['SUMMARY']) return null;
+    return migrateTodo({
+        id: Date.now() + Math.floor(Math.random()*10000),
+        uid: f['UID'],
+        summary: _icalUnescape(f['SUMMARY']||''),
+        description: _icalUnescape(f['DESCRIPTION']||''),
+        location: _icalUnescape(f['LOCATION']||''),
+        due: f['DUE'] ? _fromIcalDue(f['DUE']) : null,
+        dtstart: f['DTSTART'] ? _fromIcalDT(f['DTSTART'].replace(/;.*/,'')) : null,
+        dtend: f['DTEND'] ? _fromIcalDT(f['DTEND'].replace(/;.*/,'')) : null,
+        status: f['STATUS']||'NEEDS-ACTION',
+        completed: f['STATUS']==='COMPLETED',
+        priority: f['PRIORITY'] ? parseInt(f['PRIORITY']) : null,
+        percentComplete: f['PERCENT-COMPLETE'] ? parseInt(f['PERCENT-COMPLETE']) : 0,
+        categories: f['CATEGORIES'] ? f['CATEGORIES'].split(',').map(s=>_icalUnescape(s.trim())) : [],
+        rrule: f['RRULE']||null,
+        created: f['CREATED'] ? _fromIcalDT(f['CREATED']) : new Date().toISOString(),
+        lastModified: f['LAST-MODIFIED'] ? _fromIcalDT(f['LAST-MODIFIED']) : new Date().toISOString(),
+        completedAt: f['COMPLETED'] ? _fromIcalDT(f['COMPLETED']) : null,
+    });
+}
+
+function importIcal(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+        try {
+            const text = e.target.result;
+            const blocks = text.split(/BEGIN:VTODO/i).slice(1).map(b => b.split(/END:VTODO/i)[0]);
+            const parsed = blocks.map(_parseIcalBlock).filter(Boolean);
+            if (!parsed.length) throw new Error('無有效 VTODO 資料');
+            recordUndo();
+            todos = [...todos, ...parsed];
+            persistTodos(); renderList();
+            setSettingsStatus(`已匯入 ${parsed.length} 筆任務（附加）。`);
+        } catch (err) { setSettingsStatus('iCal 匯入失敗：' + err.message); }
+    };
+    reader.readAsText(file);
+}
+
+document.querySelector('[data-export-json]')?.addEventListener('click', exportJSON);
+document.querySelector('[data-export-ical]')?.addEventListener('click', exportIcal);
+document.querySelector('[data-import-json]')?.addEventListener('change', e => {
+    const f = e.target.files?.[0]; if (f) importJSON(f); e.target.value = '';
+});
+document.querySelector('[data-import-ical]')?.addEventListener('change', e => {
+    const f = e.target.files?.[0]; if (f) importIcal(f); e.target.value = '';
 });
 
 // === 聊天 ===
@@ -1644,6 +1919,7 @@ updateHistoryButtons();
 SuggestionDropdown.attachTo(document.getElementById('desktop-todo-input'));
 renderChatHistory();
 scrollChatToBottom();
+initFileStorage();
 
 window.onFirebaseTodosUpdate = function (firebaseTodos) {
     if (!Array.isArray(firebaseTodos)) return;

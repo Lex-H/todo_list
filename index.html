@@ -105,20 +105,43 @@
     <!-- 設定 Dialog -->
     <dialog class="app-dialog settings-dialog" data-settings-dialog>
         <form method="dialog" class="dialog-top"><h2>設定</h2><button class="dialog-close" aria-label="關閉">×</button></form>
-        <p class="dialog-description">填入 Gemini API Key，儲存在這台裝置的瀏覽器。</p>
-        <label class="field-label" for="api-key-input">Gemini API Key</label>
-        <div class="key-field"><input id="api-key-input" type="password" autocomplete="off" placeholder="輸入 API Key"><button type="button" class="secondary-button" data-toggle-key>顯示</button></div>
-        <div class="dialog-actions"><button type="button" class="secondary-button" data-clear-key>清除</button><button type="button" class="primary-button" data-save-key>儲存</button></div>
-        <div class="settings-section">
-            <div class="field-label" style="margin-top:20px">主題標籤</div>
-            <div id="labels-list" class="labels-list"></div>
-            <div class="label-add-row">
-                <input id="label-input" type="text" class="label-add-input" placeholder="新增標籤…">
-                <button type="button" class="secondary-button" id="label-add-btn">新增</button>
+        <div class="settings-scroll">
+            <p class="dialog-description">填入 Gemini API Key，儲存在這台裝置的瀏覽器。</p>
+            <label class="field-label" for="api-key-input">Gemini API Key</label>
+            <div class="key-field"><input id="api-key-input" type="password" autocomplete="off" placeholder="輸入 API Key"><button type="button" class="secondary-button" data-toggle-key>顯示</button></div>
+            <div class="dialog-actions"><button type="button" class="secondary-button" data-clear-key>清除</button><button type="button" class="primary-button" data-save-key>儲存</button></div>
+            <div class="settings-section">
+                <div class="field-label" style="margin-top:0">主題標籤</div>
+                <div id="labels-list" class="labels-list"></div>
+                <div class="label-add-row">
+                    <input id="label-input" type="text" class="label-add-input" placeholder="新增標籤…">
+                    <button type="button" class="secondary-button" id="label-add-btn">新增</button>
+                </div>
             </div>
+            <div class="settings-section">
+                <div class="field-label" style="margin-top:0">本機儲存</div>
+                <div class="fs-status-row">
+                    <span id="fs-file-info">使用瀏覽器暫存</span>
+                    <button type="button" class="secondary-button" id="fs-link-btn">啟用本機儲存</button>
+                </div>
+            </div>
+            <div class="settings-section">
+                <div class="field-label" style="margin-top:0">資料備份</div>
+                <div class="backup-actions">
+                    <button type="button" class="secondary-button" data-export-json>匯出 JSON</button>
+                    <button type="button" class="secondary-button" data-export-ical>匯出 iCal</button>
+                    <label class="secondary-button" style="cursor:pointer;display:inline-flex;align-items:center">匯入 JSON<input type="file" data-import-json accept=".json" style="display:none"></label>
+                    <label class="secondary-button" style="cursor:pointer;display:inline-flex;align-items:center">匯入 iCal<input type="file" data-import-ical accept=".ics" style="display:none"></label>
+                </div>
+            </div>
+            <div class="settings-section">
+                <div class="backup-actions">
+                    <button type="button" class="secondary-button" data-clear-chat>清除過去對話</button>
+                    <button type="button" class="secondary-button" data-delete-all-todos>刪除所有待辦事項</button>
+                </div>
+            </div>
+            <p class="dialog-hint" data-settings-status role="status"></p>
         </div>
-        <div class="dialog-actions settings-data-actions"><button type="button" class="secondary-button" data-clear-chat>清除過去對話</button><button type="button" class="secondary-button" data-delete-all-todos>刪除所有待辦事項</button></div>
-        <p class="dialog-hint" data-settings-status role="status"></p>
     </dialog>
 
     <!-- 完整編輯 Dialog -->

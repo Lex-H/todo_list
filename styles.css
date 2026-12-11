@@ -217,7 +217,14 @@ dialog:not([open]) { display: none; }
 .dialog-hint { min-height: 20px; margin-top: 12px; }
 
 /* ── Settings dialog extras ── */
+.settings-dialog { display: flex; flex-direction: column; }
+.settings-scroll { flex: 1; overflow-y: auto; padding-right: 4px; }
 .settings-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; justify-content: flex-start; }
+.fs-status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.fs-status-row #fs-file-info { font-size: 13px; color: var(--text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fs-file-info.fs-linked { color: var(--accent-gold); }
+#fs-file-info.fs-warn { color: #d97706; }
 .labels-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; min-height: 32px; }
 .label-item { display: flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid var(--border-color); border-radius: 20px; background: var(--hover-bg); font-size: 14px; }
 .label-delete-btn { width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); font-size: 15px; line-height: 1; cursor: pointer; }
