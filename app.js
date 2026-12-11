@@ -111,6 +111,7 @@ function updateHistoryButtons() {
 
 function undo() {
     if (!undoStack.length) return;
+    sfx.undo();
     redoStack.push(JSON.stringify(todos));
     todos = JSON.parse(undoStack.pop());
     persistTodos(); renderList(); updateHistoryButtons();
@@ -118,6 +119,7 @@ function undo() {
 
 function redo() {
     if (!redoStack.length) return;
+    sfx.redo();
     undoStack.push(JSON.stringify(todos));
     todos = JSON.parse(redoStack.pop());
     persistTodos(); renderList(); updateHistoryButtons();
@@ -299,7 +301,15 @@ function switchLabel(label) {
 
 function renderNavActive() {
     document.querySelectorAll('.pc-nav-view').forEach(btn => {
-        btn.classList.toggle('pc-nav-active', btn.dataset.view === currentView);
+        const wasActive = btn.classList.contains('pc-nav-active');
+        const isActive = btn.dataset.view === currentView;
+        btn.classList.toggle('pc-nav-active', isActive);
+        if (isActive && !wasActive) {
+            btn.classList.remove('nav-just-activated');
+            void btn.offsetWidth;
+            btn.classList.add('nav-just-activated');
+            btn.addEventListener('animationend', () => btn.classList.remove('nav-just-activated'), { once: true });
+        }
     });
     document.querySelectorAll('.view-popup-item').forEach(btn => {
         btn.classList.toggle('view-popup-active', btn.dataset.view === currentView);
@@ -605,10 +615,19 @@ function handleListClick(event) {
     if (!todo) return;
 
     if (event.target.closest('.check-box')) {
+        const cb = event.target.closest('.check-box');
+        const willComplete = cb.getAttribute('aria-pressed') !== 'true';
+        willComplete ? sfx.complete() : sfx.uncheck();
         toggleTodo(todo.id);
+        const newCb = document.querySelector(`.todo-item[data-id="${CSS.escape(String(todo.id))}"] .check-box`);
+        if (newCb) {
+            newCb.classList.add('check-burst-anim');
+            newCb.addEventListener('animationend', () => newCb.classList.remove('check-burst-anim'), { once: true });
+        }
         return;
     }
     if (event.target.closest('.delete-action')) {
+        sfx.delete();
         deleteTodo(row, todo.id);
         return;
     }
@@ -692,6 +711,10 @@ function beginEdit(row, todo, caretOffset = todo.summary.length) {
             chip.textContent = label;
             chip.addEventListener('mousedown', e => {
                 e.preventDefault();
+                chip.classList.remove('chip-flash-anim');
+                void chip.offsetWidth;
+                chip.classList.add('chip-flash-anim');
+                chip.addEventListener('animationend', () => chip.classList.remove('chip-flash-anim'), { once: true });
                 const prevCats = [...todo.categories];
                 recordUndo();
                 const idx = todo.categories.indexOf(label);
@@ -825,7 +848,7 @@ function openEditModal(todoId) {
     renderEditAlarmChips(todo.valarm || []);
     document.getElementById('edit-transp').checked = todo.transp === 'TRANSPARENT';
     document.getElementById('edit-visibility').value = todo.visibility || 'PUBLIC';
-    editDialog.showModal();
+    sfx.open(); editDialog.showModal();
 }
 
 const ALARM_LABELS = {
@@ -861,7 +884,13 @@ function renderEditCategoryChips(selected) {
         btn.className = `cat-chip${selected.includes(label) ? ' selected' : ''}`;
         btn.textContent = label;
         btn.dataset.label = label;
-        btn.addEventListener('click', () => btn.classList.toggle('selected'));
+        btn.addEventListener('click', () => {
+            btn.classList.toggle('selected');
+            btn.classList.remove('chip-flash-anim');
+            void btn.offsetWidth;
+            btn.classList.add('chip-flash-anim');
+            btn.addEventListener('animationend', () => btn.classList.remove('chip-flash-anim'), { once: true });
+        });
         container.append(btn);
     });
 }
@@ -901,6 +930,7 @@ function saveEditModal() {
         ? { ...t, summary, description, location, dtstart, dtend, due, allDay, timeBucket, categories, priority: priorityVal ? Number(priorityVal) : null, transp, visibility, valarm, sequence: (t.sequence || 0) + 1, lastModified: now }
         : t);
     persistTodos();
+    sfx.save();
     const savedEditId = currentEditId;
     editDialog.close();
     currentEditId = null;
@@ -990,7 +1020,7 @@ function openViewModal(todoId) {
         }
     }
 
-    viewDialog.showModal();
+    sfx.open(); viewDialog.showModal();
 }
 
 viewDialog?.querySelectorAll('[data-close-view]').forEach(btn =>
@@ -1026,6 +1056,7 @@ function newTodoBase() {
 }
 
 function addBlankTodo() {
+    sfx.add();
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const todo = { id, summary: '', ...newTodoBase() };
     recordUndo();
@@ -1224,6 +1255,7 @@ document.querySelectorAll('[data-add-form]').forEach(form => {
         const input = form.elements.task;
         const text = input.value.trim();
         if (!text) return;
+        sfx.add();
         const { cleanText: ct, finalCategories: fc, unknownTags: ut } = applyHashTagsSync(text, []);
         const newId = addTodo(ct, fc);
         ut.forEach(tag => queueTagToast(newId, tag));
@@ -1238,17 +1270,22 @@ document.querySelectorAll('[data-redo]').forEach(b => b.addEventListener('click'
 
 // === 視圖導覽事件 ===
 document.querySelectorAll('.pc-nav-view').forEach(btn => {
-    btn.addEventListener('click', () => switchView(btn.dataset.view));
+    btn.addEventListener('click', () => { sfx.nav(); switchView(btn.dataset.view); });
 });
 
 const viewPopup = document.querySelector('[data-view-popup]');
 document.querySelector('[data-view-toggle]')?.addEventListener('click', e => {
     e.stopPropagation();
-    if (viewPopup) viewPopup.hidden = !viewPopup.hidden;
+    if (viewPopup) {
+        const willShow = viewPopup.hidden;
+        viewPopup.hidden = !viewPopup.hidden;
+        if (willShow) sfx.nav();
+    }
 });
 viewPopup?.addEventListener('click', e => {
     const btn = e.target.closest('[data-view]');
     if (!btn) return;
+    sfx.nav();
     switchView(btn.dataset.view);
 });
 document.addEventListener('click', e => {
@@ -1335,7 +1372,7 @@ function showSettings() {
         localStorage.setItem('_sw_fs_prompted', '1');
         setTimeout(linkLocalFile, 300);
     }
-    settingsDialog.showModal();
+    sfx.open(); settingsDialog.showModal();
 }
 
 document.querySelectorAll('[data-open-settings]').forEach(button => button.addEventListener('click', showSettings));
@@ -1344,6 +1381,7 @@ document.querySelector('[data-save-key]').addEventListener('click', () => {
     const value = keyInput.value.trim();
     if (!value) { setSettingsStatus('請先輸入 API Key。'); keyInput.focus(); return; }
     localStorage.setItem(API_KEY_STORAGE, value);
+    sfx.save();
     setSettingsStatus('已自動儲存在這台裝置。');
 });
 keyInput.addEventListener('input', () => {
@@ -1795,7 +1833,7 @@ async function startRecording() {
 
 document.querySelectorAll('[data-voice-chat]').forEach(button => button.addEventListener('click', () => {
     if (!chatDialog.open) {
-        chatDialog.showModal();
+        sfx.open(); chatDialog.showModal();
         scrollChatToBottom();
         startRecording();
     }
@@ -1936,3 +1974,85 @@ window.onFirebaseTodosUpdate = function (firebaseTodos) {
 window.onFirebaseFirstLogin = function () {
     window.StarwishFirebase?.saveTodos(todos);
 };
+
+// ════════════════════════════════════════════
+// 音效引擎 (SoundEngine)
+// ════════════════════════════════════════════
+const sfx = (() => {
+    let ctx = null;
+
+    function getCtx() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+    }
+
+    function tone(c, freq, type, t, dur, vol = 0.22) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.connect(g); g.connect(c.destination);
+        o.type = type;
+        o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.start(t); o.stop(t + dur + 0.01);
+    }
+
+    function glide(c, f1, f2, type, t, dur, vol = 0.18) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.connect(g); g.connect(c.destination);
+        o.type = type;
+        o.frequency.setValueAtTime(f1, t);
+        o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.start(t); o.stop(t + dur + 0.01);
+    }
+
+    function run(fn) { try { const c = getCtx(); fn(c); } catch {} }
+
+    return {
+        complete() { run(c => { const t = c.currentTime;
+            tone(c, 523, 'sine', t,        0.13, 0.2);
+            tone(c, 659, 'sine', t + 0.08, 0.13, 0.17);
+            tone(c, 784, 'sine', t + 0.16, 0.18, 0.2);
+        }); },
+        uncheck() { run(c => { const t = c.currentTime;
+            tone(c, 659, 'sine', t,        0.09, 0.14);
+            tone(c, 523, 'sine', t + 0.07, 0.13, 0.13);
+        }); },
+        add()     { run(c => { glide(c, 580, 310, 'sine', c.currentTime, 0.14, 0.2); }); },
+        delete()  { run(c => { glide(c, 260, 110, 'sine', c.currentTime, 0.17, 0.17); }); },
+        nav()     { run(c => { tone(c, 880, 'sine', c.currentTime, 0.07, 0.1); }); },
+        open()    { run(c => { glide(c, 360, 560, 'sine', c.currentTime, 0.14, 0.13); }); },
+        close()   { run(c => { glide(c, 540, 360, 'sine', c.currentTime, 0.09, 0.11); }); },
+        save()    { run(c => { const t = c.currentTime;
+            tone(c, 784,  'sine', t,       0.11, 0.18);
+            tone(c, 1047, 'sine', t + 0.1, 0.18, 0.2);
+        }); },
+        undo()    { run(c => { glide(c, 640, 440, 'sine', c.currentTime, 0.13, 0.13); }); },
+        redo()    { run(c => { glide(c, 440, 640, 'sine', c.currentTime, 0.11, 0.13); }); },
+    };
+})();
+
+// ── 全域 Ripple 漣漪效果 ──
+document.addEventListener('pointerdown', e => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.disabled) return;
+    if (btn.classList.contains('drag-handle')) return;
+    if (btn.classList.contains('check-box')) return;
+    if (btn.classList.contains('voice-avatar-control')) return;
+    const cs = getComputedStyle(btn);
+    if (cs.position === 'static') btn.style.position = 'relative';
+    if (cs.overflow === 'visible') btn.style.overflow = 'hidden';
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 2.6;
+    const ripple = document.createElement('span');
+    ripple.className = 'ripple-el';
+    ripple.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - rect.left - size / 2}px;top:${e.clientY - rect.top - size / 2}px`;
+    btn.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+    setTimeout(() => ripple.remove(), 600);
+});
+
+// ── Dialog 關閉音效 ──
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => sfx.close()));

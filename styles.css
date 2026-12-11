@@ -388,4 +388,146 @@ dialog:not([open]) { display: none; }
     .todo-item { gap: 10px; padding: 10px 12px; }
     .item-text { font-size: 15px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+/* ════════════════════════════════════════════
+   特效動畫系統 (Button Animations)
+   ════════════════════════════════════════════ */
+
+/* ── Ripple 漣漪（所有按鈕共用） ── */
+.ripple-el {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(223,179,107,0.42) 0%, rgba(223,179,107,0) 70%);
+    pointer-events: none;
+    animation: ripple-spread 0.5s ease-out forwards;
+    z-index: 999;
+}
+@keyframes ripple-spread {
+    0%   { transform: scale(0); opacity: 0.6; }
+    80%  { opacity: 0.25; }
+    100% { transform: scale(1); opacity: 0; }
+}
+
+/* ── Primary button / Add button shimmer ── */
+.primary-button, .add-button { position: relative; overflow: hidden; transition: transform .1s, box-shadow .2s; }
+.primary-button::before, .add-button::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -80%; width: 55%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    transform: skewX(-15deg);
+    pointer-events: none;
+}
+.primary-button:hover::before, .add-button:hover::before { animation: gold-shimmer 0.5s ease forwards; }
+@keyframes gold-shimmer { from { left: -80%; } to { left: 140%; } }
+.primary-button:active, .add-button:active { transform: scale(0.95); }
+
+/* ── Secondary button ── */
+.secondary-button { position: relative; overflow: hidden; transition: transform .1s, background .15s; }
+.secondary-button:active { transform: scale(0.95); }
+
+/* ── Mobile add button pulse glow ── */
+@keyframes mobile-add-glow {
+    0%, 100% { box-shadow: 0 6px 18px #0007; }
+    50%       { box-shadow: 0 6px 18px #0007, 0 0 0 7px rgba(223,179,107,0.14); }
+}
+.mobile-add-button {
+    position: relative; overflow: hidden;
+    animation: mobile-add-glow 2.8s ease-in-out infinite;
+    transition: transform .1s;
+}
+.mobile-add-button:active { transform: scale(0.9); animation: none; }
+
+/* ── Check-box burst（勾選 / 取消完成） ── */
+@keyframes check-burst {
+    0%   { transform: scale(0.85); box-shadow: 0 0 0 0 rgba(223,179,107,0.65); }
+    45%  { transform: scale(1.22); box-shadow: 0 0 0 9px rgba(223,179,107,0.22); }
+    75%  { transform: scale(1.06); box-shadow: 0 0 0 16px rgba(223,179,107,0.07); }
+    100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(223,179,107,0); }
+}
+.check-box.check-burst-anim { animation: check-burst 0.42s ease-out; }
+
+/* ── Delete button ── */
+.delete-action { transition: transform .15s, color .15s, text-shadow .15s; }
+.delete-action:hover { transform: scale(1.18); text-shadow: 0 0 10px rgba(255,114,114,0.5); }
+.delete-action:active { transform: scale(0.9); }
+
+/* ── Dialog close × rotate ── */
+.dialog-close {
+    position: relative; overflow: hidden;
+    transition: transform .22s cubic-bezier(0.34,1.56,0.64,1), background .15s, color .15s;
+}
+.dialog-close:hover { transform: rotate(90deg) scale(1.12); }
+.dialog-close:active { transform: rotate(90deg) scale(0.95); }
+
+/* ── Nav item flash on activate ── */
+@keyframes nav-activate {
+    0%   { background: rgba(223,179,107,0.28); }
+    100% { background: rgba(223,179,107,0.09); }
+}
+.pc-nav-active.nav-just-activated { animation: nav-activate 0.4s ease-out; }
+
+/* ── pc-nav-item general ── */
+.pc-nav-item { transition: background .15s, color .15s, transform .12s; }
+button.pc-nav-item:not(:disabled):active { transform: scale(0.95) translateX(2px); }
+
+/* ── View popup items stagger ── */
+@keyframes popup-item-in {
+    from { opacity: 0; transform: translateY(7px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.view-popup:not([hidden]) .view-popup-item { animation: popup-item-in .22s ease-out both; }
+.view-popup:not([hidden]) .view-popup-item:nth-child(1) { animation-delay:   0ms; }
+.view-popup:not([hidden]) .view-popup-item:nth-child(2) { animation-delay:  30ms; }
+.view-popup:not([hidden]) .view-popup-item:nth-child(3) { animation-delay:  60ms; }
+.view-popup:not([hidden]) .view-popup-item:nth-child(4) { animation-delay:  90ms; }
+.view-popup:not([hidden]) .view-popup-item:nth-child(5) { animation-delay: 120ms; }
+.view-popup:not([hidden]) .view-popup-item:nth-child(6) { animation-delay: 150ms; }
+
+/* ── View toggle button ── */
+.view-toggle-btn { position: relative; overflow: hidden; transition: border-color .15s, background .15s, transform .15s; }
+.view-toggle-btn:active { transform: scale(0.9); }
+
+/* ── Cat chip select sparkle ── */
+.cat-chip { transition: border-color .15s, background .15s, color .15s, transform .1s, box-shadow .15s; }
+.cat-chip:active { transform: scale(0.93); }
+@keyframes chip-flash {
+    0%   { box-shadow: 0 0 0 0 rgba(223,179,107,0.65); }
+    50%  { box-shadow: 0 0 0 5px rgba(223,179,107,0.2); }
+    100% { box-shadow: 0 0 0 0 rgba(223,179,107,0); }
+}
+.cat-chip.chip-flash-anim { animation: chip-flash .35s ease-out; }
+
+/* ── Avatar button ── */
+.avatar-button { transition: transform .2s; }
+.avatar-button:active { transform: scale(0.9); }
+
+/* ── Label bar btn ── */
+.label-bar-btn { position: relative; overflow: hidden; transition: border-color .15s, background .15s, color .15s, transform .1s; }
+.label-bar-btn:active { transform: scale(0.95); }
+
+/* ── Full edit trigger ── */
+.full-edit-trigger { position: relative; overflow: hidden; transition: background .15s, color .15s, transform .1s; }
+.full-edit-trigger:active { transform: scale(0.95); }
+
+/* ── Toast buttons ── */
+.toast-btn-add, .toast-btn-skip { position: relative; overflow: hidden; transition: transform .1s, background .15s, color .15s; }
+.toast-btn-add:active { transform: scale(0.9); }
+.toast-btn-skip:active { transform: scale(0.95); }
+
+/* ── View change toast buttons ── */
+.vc-toast-undo { position: relative; overflow: hidden; transition: background .15s, color .15s, transform .1s; }
+.vc-toast-undo:active, .vc-toast-close:active { transform: scale(0.9); }
+
+/* ── Nav buttons (mobile) ── */
+.nav-button { position: relative; overflow: hidden; transition: background .15s, transform .1s; }
+.nav-button:not(:disabled):active { transform: scale(0.9); }
+
+/* ── Drag handle ── */
+.drag-handle { transition: color .15s, transform .15s; }
+.drag-handle:hover:not(:active) { transform: scale(1.1); }
+
+/* ── Bucket option ── */
+.bucket-option { position: relative; overflow: hidden; transition: border-color .15s, background .15s, color .15s, transform .1s; }
+.bucket-option:active { transform: scale(0.96); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
