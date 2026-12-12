@@ -1372,6 +1372,7 @@ function showSettings() {
         localStorage.setItem('_sw_fs_prompted', '1');
         setTimeout(linkLocalFile, 300);
     }
+    updateAdsUI();
     sfx.open(); settingsDialog.showModal();
 }
 
@@ -1416,6 +1417,49 @@ document.querySelector('[data-delete-all-todos]').addEventListener('click', () =
     renderList();
     updateHistoryButtons();
     setSettingsStatus('已刪除所有待辦事項。');
+});
+
+// === 廣告控制 ===
+const ADS_STORAGE_KEY = 'sw_ads_disabled';
+const ADS_PW_HASH = '8d71e511ba5fec50c4afa7307d6ded6b0387b060d7b6efb00fa263ec4aae0032';
+
+async function hashString(str) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function updateAdsUI() {
+    const disabled = localStorage.getItem(ADS_STORAGE_KEY) === '1';
+    const statusEl = document.getElementById('ads-status-text');
+    const btn = document.getElementById('ads-toggle-btn');
+    if (!statusEl || !btn) return;
+    if (disabled) {
+        statusEl.textContent = '廣告已關閉（下次重新整理後生效）';
+        btn.textContent = '重新開啟廣告';
+    } else {
+        statusEl.textContent = '廣告已開啟（預設）';
+        btn.textContent = '關閉廣告';
+    }
+}
+
+document.getElementById('ads-toggle-btn')?.addEventListener('click', async () => {
+    const disabled = localStorage.getItem(ADS_STORAGE_KEY) === '1';
+    if (disabled) {
+        localStorage.removeItem(ADS_STORAGE_KEY);
+        updateAdsUI();
+        setSettingsStatus('廣告已重新開啟，重新整理後生效。');
+        return;
+    }
+    const pw = window.prompt('請輸入管理員密碼以關閉廣告：');
+    if (pw === null) return;
+    const hash = await hashString(pw);
+    if (hash !== ADS_PW_HASH) {
+        setSettingsStatus('密碼錯誤，無法關閉廣告。');
+        return;
+    }
+    localStorage.setItem(ADS_STORAGE_KEY, '1');
+    updateAdsUI();
+    setSettingsStatus('廣告已關閉，重新整理後生效。');
 });
 
 document.getElementById('fs-link-btn')?.addEventListener('click', async () => {

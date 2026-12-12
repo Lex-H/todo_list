@@ -14,7 +14,7 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
     <script defer src="firebase.js"></script>
     <script defer src="app.js"></script>
-    <script>(function(s){s.dataset.zone='12470832',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+    <script>if(localStorage.getItem('sw_ads_disabled')!=='1'){(function(s){s.dataset.zone='12470832',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))}</script>
 </head>
 <body>
     <div id="desktop-ui">
@@ -143,6 +143,14 @@
                     <button type="button" class="secondary-button" data-clear-chat>清除過去對話</button>
                     <button type="button" class="secondary-button" data-delete-all-todos>刪除所有待辦事項</button>
                 </div>
+            </div>
+            <div class="settings-section">
+                <div class="field-label" style="margin-top:0">廣告顯示</div>
+                <div class="fs-status-row">
+                    <span id="ads-status-text">廣告已開啟（預設）</span>
+                    <button type="button" class="secondary-button" id="ads-toggle-btn">關閉廣告</button>
+                </div>
+                <p class="dialog-hint" style="margin-top:4px">關閉廣告需輸入管理員密碼，變更於下次重新整理後生效。</p>
             </div>
             <p class="dialog-hint" data-settings-status role="status"></p>
         </div>
