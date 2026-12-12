@@ -68,7 +68,7 @@
         document.querySelectorAll('[data-firebase-login]').forEach(el => { el.hidden = !!user; });
         document.querySelectorAll('[data-firebase-logout]').forEach(el => { el.hidden = !user; });
         document.querySelectorAll('[data-sync-name]').forEach(el => {
-            el.textContent = user ? (user.displayName?.split(' ')[0] || '已登入') : '';
+            el.textContent = user ? (user.displayName?.split(' ')[0] || t('已登入')) : '';
         });
     }
 
@@ -89,6 +89,9 @@
         signOut() {
             lastSavedJson = null;
             return auth.signOut();
+        },
+        getIdToken() {
+            return currentUser ? currentUser.getIdToken() : Promise.resolve(null);
         },
         saveTodos(todos) {
             if (!currentUser) return;
@@ -112,12 +115,12 @@
         if (event.target.closest('[data-firebase-login]')) {
             window.StarwishFirebase.signIn().catch(err => {
                 if (err.code !== 'auth/popup-closed-by-user') {
-                    alert('Google 登入失敗：' + err.message);
+                    alert(t('Google 登入失敗：{msg}', { msg: err.message }));
                 }
             });
         }
         if (event.target.closest('[data-firebase-logout]')) {
-            if (window.confirm('確定要登出雲端同步嗎？資料仍保留在本機。')) {
+            if (window.confirm(t('確定要登出雲端同步嗎？資料仍保留在本機。'))) {
                 window.StarwishFirebase.signOut();
             }
         }

@@ -12,6 +12,7 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script defer src="i18n.js"></script>
     <script defer src="firebase.js"></script>
     <script defer src="app.js"></script>
     <!-- 广告区块：受去广告功能控制 -->
@@ -119,10 +120,15 @@
     <dialog class="app-dialog settings-dialog" data-settings-dialog>
         <form method="dialog" class="dialog-top"><h2>設定</h2><button class="dialog-close" aria-label="關閉">×</button></form>
         <div class="settings-scroll">
-            <p class="dialog-description">填入 Gemini API Key，儲存在這台裝置的瀏覽器。</p>
-            <label class="field-label" for="api-key-input">Gemini API Key</label>
-            <div class="key-field"><input id="api-key-input" type="password" autocomplete="off" placeholder="輸入 API Key"><button type="button" class="secondary-button" data-toggle-key>顯示</button></div>
+            <div class="settings-section settings-lang" data-no-i18n>
+                <label class="field-label" for="lang-select" style="margin-top:0">語言 / Language</label>
+                <select id="lang-select" class="edit-field-select"></select>
+            </div>
+            <p class="dialog-description">填入自己的 Gemini API Key，或留空使用每日免費額度。</p>
+            <label class="field-label" for="api-key-input">Gemini API Key（選填）</label>
+            <div class="key-field"><input id="api-key-input" type="password" autocomplete="off" placeholder="輸入 API Key（留空使用免費額度）"><button type="button" class="secondary-button" data-toggle-key>顯示</button></div>
             <div class="dialog-actions"><button type="button" class="secondary-button" data-clear-key>清除</button><button type="button" class="primary-button" data-save-key>儲存</button></div>
+            <p data-proxy-remaining hidden style="margin:6px 0 0;font-size:0.85em;color:var(--text-secondary,#888)"></p>
             <div class="settings-section">
                 <div class="field-label" style="margin-top:0">主題標籤</div>
                 <div id="labels-list" class="labels-list"></div>
@@ -170,6 +176,15 @@
             </div>
             <p class="dialog-hint" data-settings-status role="status"></p>
         </div>
+    </dialog>
+
+    <!-- 首次進站：語言選擇 Dialog -->
+    <dialog class="app-dialog lang-dialog" data-lang-dialog data-no-i18n>
+        <div class="dialog-top"><h2>Choose your language · 選擇語言</h2></div>
+        <div class="settings-scroll">
+            <div class="lang-options" data-lang-options role="radiogroup" aria-label="Language"></div>
+        </div>
+        <div class="dialog-actions"><button type="button" class="primary-button" data-lang-confirm>OK · 確定</button></div>
     </dialog>
 
     <!-- 完整編輯 Dialog -->
