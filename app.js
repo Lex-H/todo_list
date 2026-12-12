@@ -14,7 +14,7 @@ const EMPTY_STATE_MSG = {
 };
 
 // Pro 預約表單：部署 Google Apps Script 後，把 Web App URL 貼在這裡
-const GAS_PRO_URL = '';
+const GAS_PRO_URL = 'https://script.google.com/macros/s/AKfycbzOYiRNeV3vh9wK60DMamOjuM5vc8FxdAOAiHhNNJauF4EmtIslb2YOEegDuvHaE70cJQ/exec';
 
 function migrateTodo(item) {
     const now = new Date().toISOString();
@@ -1408,10 +1408,17 @@ document.querySelector('[data-pro-form]').addEventListener('submit', async (even
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ name, email, lineId }),
         });
-        statusEl.style.color = '#6fcf97';
-        statusEl.textContent = '已收到你的預約，上線時會通知你！';
-        sfx.save();
+        statusEl.textContent = '';
         form.reset();
+        proDialog.close();
+        sfx.save();
+        const toast = document.createElement('div');
+        toast.className = 'simple-toast';
+        toast.setAttribute('role', 'status');
+        toast.textContent = '已送出';
+        document.body.append(toast);
+        setTimeout(() => toast.classList.add('simple-toast-hide'), 2200);
+        setTimeout(() => toast.remove(), 2600);
     } catch {
         statusEl.style.color = '#ff7777';
         statusEl.textContent = '送出失敗，請稍後再試。';

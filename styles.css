@@ -217,7 +217,7 @@ dialog:not([open]) { display: none; }
 .dialog-hint { min-height: 20px; margin-top: 12px; }
 
 /* ── Settings dialog extras ── */
-.settings-dialog { display: flex; flex-direction: column; }
+.settings-dialog, .pro-dialog { display: flex; flex-direction: column; }
 .settings-scroll { flex: 1; overflow-y: auto; padding-right: 4px; }
 .settings-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-color); }
 .backup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; justify-content: flex-start; }
@@ -555,3 +555,6 @@ button.pc-nav-item:not(:disabled):active { transform: scale(0.95) translateX(2px
 .pro-field input { padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; outline: 0; background: #151621; color: var(--text-main); font-size: 16px; }
 .pro-field input:focus { border-color: var(--accent-gold); }
 .pro-status { flex: 1; align-self: center; min-height: 20px; margin: 0; color: var(--text-muted); font-size: 13px; }
+
+.simple-toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); z-index: 1300; padding: 12px 22px; border: 1px solid var(--accent-gold); border-radius: 12px; background: var(--card-bg); color: var(--text-main); font-size: 15px; box-shadow: 0 10px 30px #000a; transition: opacity .35s; pointer-events: none; }
+.simple-toast-hide { opacity: 0; }
