@@ -12,9 +12,14 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script defer src="i18n.js"></script>
     <script defer src="firebase.js"></script>
     <script defer src="app.js"></script>
-    <script>(function(s){s.dataset.zone='12470832',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+    <!-- 广告区块：受去广告功能控制 -->
+    <!-- [已停用] 旧广告 zone=12470832 (n6wxm/vignette)
+    <script>if(localStorage.getItem('sw_ads_disabled')!=='1'){(function(s){s.dataset.zone='12470832',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))}</script>
+    -->
+    <script>if(localStorage.getItem('sw_ads_disabled')!=='1'){(function(s){s.dataset.zone='12475245',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))}</script>
 </head>
 <body>
     <div id="desktop-ui">
@@ -59,6 +64,10 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 0 0 2.5 1.1c1.6-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1.1 2.5c1.7.4 1.7 2.9 0 3.4a1.7 1.7 0 0 0-1.1 2.5c.9 1.6-.8 3.3-2.4 2.4a1.7 1.7 0 0 0-2.5 1.1c-.5 1.7-3 1.7-3.4 0a1.7 1.7 0 0 0-2.5-1.1c-1.6.9-3.3-.8-2.4-2.4a1.7 1.7 0 0 0-1.1-2.5c-1.7-.5-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1Z"/><circle cx="12" cy="12" r="3"/></svg>
                         <span class="pc-nav-text">設定</span>
                     </button>
+                    <button class="pc-nav-item pc-nav-pro" type="button" data-open-pro aria-label="升級 Pro">
+                        <span class="nav-symbol" aria-hidden="true">★</span>
+                        <span class="pc-nav-text">升級 Pro <span class="pro-badge">PRO</span></span>
+                    </button>
                 </nav>
                 <button class="avatar-button desktop-avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar.png" class="avatar" alt="語音對話"></button>
             </aside>
@@ -99,6 +108,7 @@
         <footer class="mobile-footer">
             <nav class="mobile-nav" aria-label="主要導覽">
                 <button class="nav-button" type="button" data-open-settings aria-label="設定"><span aria-hidden="true">⚙</span></button>
+                <button class="nav-button nav-button-pro" type="button" data-open-pro aria-label="升級 Pro"><span aria-hidden="true">★</span></button>
                 <button class="nav-button" type="button" data-undo aria-label="復原" disabled><span aria-hidden="true">↶</span></button>
                 <button class="nav-button" type="button" data-redo aria-label="重做" disabled><span aria-hidden="true">↷</span></button>
                 <button class="mobile-add-button" type="button" data-add-blank aria-label="新增空白任務">＋</button>
@@ -110,10 +120,15 @@
     <dialog class="app-dialog settings-dialog" data-settings-dialog>
         <form method="dialog" class="dialog-top"><h2>設定</h2><button class="dialog-close" aria-label="關閉">×</button></form>
         <div class="settings-scroll">
-            <p class="dialog-description">填入 Gemini API Key，儲存在這台裝置的瀏覽器。</p>
-            <label class="field-label" for="api-key-input">Gemini API Key</label>
-            <div class="key-field"><input id="api-key-input" type="password" autocomplete="off" placeholder="輸入 API Key"><button type="button" class="secondary-button" data-toggle-key>顯示</button></div>
+            <div class="settings-section settings-lang" data-no-i18n>
+                <label class="field-label" for="lang-select" style="margin-top:0">語言 / Language</label>
+                <select id="lang-select" class="edit-field-select"></select>
+            </div>
+            <p class="dialog-description">填入自己的 Gemini API Key，或留空使用每日免費額度。</p>
+            <label class="field-label" for="api-key-input">Gemini API Key（選填）</label>
+            <div class="key-field"><input id="api-key-input" type="password" autocomplete="off" placeholder="輸入 API Key（留空使用免費額度）"><button type="button" class="secondary-button" data-toggle-key>顯示</button></div>
             <div class="dialog-actions"><button type="button" class="secondary-button" data-clear-key>清除</button><button type="button" class="primary-button" data-save-key>儲存</button></div>
+            <p data-proxy-remaining hidden style="margin:6px 0 0;font-size:0.85em;color:var(--text-secondary,#888)"></p>
             <div class="settings-section">
                 <div class="field-label" style="margin-top:0">主題標籤</div>
                 <div id="labels-list" class="labels-list"></div>
@@ -144,8 +159,32 @@
                     <button type="button" class="secondary-button" data-delete-all-todos>刪除所有待辦事項</button>
                 </div>
             </div>
+            <div class="settings-section">
+                <div class="field-label" style="margin-top:0">廣告顯示</div>
+                <div class="fs-status-row">
+                    <span id="ads-status-text">廣告已開啟（預設）</span>
+                    <button type="button" class="secondary-button" id="ads-toggle-btn">關閉廣告</button>
+                </div>
+                <p class="dialog-hint" style="margin-top:4px">關閉廣告需輸入管理員密碼，變更於下次重新整理後生效。</p>
+            </div>
+            <div class="settings-section">
+                <div class="field-label" style="margin-top:0">支持開發</div>
+                <div class="fs-status-row">
+                    <span>點擊廣告贊助開發者，讓這個專案持續進化</span>
+                    <a href="https://uplcm.com/4/12475246" target="_blank" rel="noopener" class="secondary-button" style="text-decoration:none">贊助開發者</a>
+                </div>
+            </div>
             <p class="dialog-hint" data-settings-status role="status"></p>
         </div>
+    </dialog>
+
+    <!-- 首次進站：語言選擇 Dialog -->
+    <dialog class="app-dialog lang-dialog" data-lang-dialog data-no-i18n>
+        <div class="dialog-top"><h2>Choose your language · 選擇語言</h2></div>
+        <div class="settings-scroll">
+            <div class="lang-options" data-lang-options role="radiogroup" aria-label="Language"></div>
+        </div>
+        <div class="dialog-actions"><button type="button" class="primary-button" data-lang-confirm>OK · 確定</button></div>
     </dialog>
 
     <!-- 完整編輯 Dialog -->
@@ -311,6 +350,40 @@
         <div class="dialog-actions">
             <button type="button" class="secondary-button" data-close-ad-dialog>取消</button>
             <button type="button" class="primary-button" data-watch-ad>觀看廣告</button>
+        </div>
+    </dialog>
+
+    <!-- Pro 訂閱 Dialog -->
+    <dialog class="app-dialog pro-dialog" data-pro-dialog>
+        <form method="dialog" class="dialog-top"><h2>星願 Pro <span class="pro-badge">PRO</span></h2><button class="dialog-close" aria-label="關閉">×</button></form>
+        <div class="settings-scroll">
+            <div class="pro-tiers">
+                <div class="pro-tier-card">
+                    <div class="tier-header"><span class="tier-name">免費版</span><span class="tier-price">永久免費</span></div>
+                    <ul class="tier-features"><li>無限任務</li><li>AI 語音對話每日 3 次</li><li>含廣告</li></ul>
+                </div>
+                <div class="pro-tier-card">
+                    <div class="tier-header"><span class="tier-name">看廣告換額度</span><span class="tier-price">免費</span></div>
+                    <ul class="tier-features"><li>觀看廣告，換取 3 次 AI 語音額度</li></ul>
+                </div>
+                <div class="pro-tier-card tier-pro">
+                    <div class="tier-header"><span class="tier-name">Pro 訂閱</span><span class="tier-price"><strong>NT$150</strong> / 月</span></div>
+                    <ul class="tier-features"><li>無廣告</li><li>更多 AI 語音額度</li><li>多裝置同步</li></ul>
+                </div>
+            </div>
+            <div class="pro-register">
+                <div class="pro-register-title">訂閱功能開發中，可先預約</div>
+                <p class="pro-register-hint">留下聯絡方式，上線時第一時間通知你。</p>
+                <form data-pro-form novalidate>
+                    <div class="pro-field"><label for="pro-name">姓名或暱稱 *</label><input id="pro-name" name="proName" type="text" maxlength="50" autocomplete="name"></div>
+                    <div class="pro-field"><label for="pro-email">Email *</label><input id="pro-email" name="proEmail" type="email" maxlength="100" autocomplete="email"></div>
+                    <div class="pro-field"><label for="pro-line">Line（選填）</label><input id="pro-line" name="proLineId" type="text" maxlength="50"></div>
+                    <div class="dialog-actions">
+                        <p class="pro-status" data-pro-status role="status"></p>
+                        <button type="submit" class="primary-button" data-pro-submit>預約通知我</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </dialog>
 </body>
