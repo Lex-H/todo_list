@@ -13,6 +13,9 @@ const EMPTY_STATE_MSG = {
     other: '目前沒有其他待辦事項。',
 };
 
+// Pro 預約表單：部署 Google Apps Script 後，把 Web App URL 貼在這裡
+const GAS_PRO_URL = '';
+
 function migrateTodo(item) {
     const now = new Date().toISOString();
     const completed = Boolean(item.completed);
@@ -1377,6 +1380,45 @@ function showSettings() {
 }
 
 document.querySelectorAll('[data-open-settings]').forEach(button => button.addEventListener('click', showSettings));
+
+// === Pro 訂閱預約 ===
+const proDialog = document.querySelector('[data-pro-dialog]');
+document.querySelectorAll('[data-open-pro]').forEach(button => button.addEventListener('click', () => {
+    sfx.open(); proDialog.showModal();
+}));
+
+document.querySelector('[data-pro-form]').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('[data-pro-submit]');
+    const statusEl = document.querySelector('[data-pro-status]');
+    const name = form.elements.proName.value.trim();
+    const email = form.elements.proEmail.value.trim();
+    const lineId = form.elements.proLineId.value.trim();
+    statusEl.style.color = '';
+    if (!name) { statusEl.textContent = '請填寫姓名或暱稱。'; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { statusEl.textContent = '請填寫正確的 Email。'; return; }
+    if (!GAS_PRO_URL) { statusEl.textContent = '預約功能尚未設定完成。'; return; }
+    button.disabled = true;
+    statusEl.textContent = '送出中…';
+    try {
+        await fetch(GAS_PRO_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ name, email, lineId }),
+        });
+        statusEl.style.color = '#6fcf97';
+        statusEl.textContent = '已收到你的預約，上線時會通知你！';
+        sfx.save();
+        form.reset();
+    } catch {
+        statusEl.style.color = '#ff7777';
+        statusEl.textContent = '送出失敗，請稍後再試。';
+    } finally {
+        button.disabled = false;
+    }
+});
 
 document.querySelector('[data-save-key]').addEventListener('click', () => {
     const value = keyInput.value.trim();

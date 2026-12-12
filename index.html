@@ -63,6 +63,10 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 0 0 2.5 1.1c1.6-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1.1 2.5c1.7.4 1.7 2.9 0 3.4a1.7 1.7 0 0 0-1.1 2.5c.9 1.6-.8 3.3-2.4 2.4a1.7 1.7 0 0 0-2.5 1.1c-.5 1.7-3 1.7-3.4 0a1.7 1.7 0 0 0-2.5-1.1c-1.6.9-3.3-.8-2.4-2.4a1.7 1.7 0 0 0-1.1-2.5c-1.7-.5-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1Z"/><circle cx="12" cy="12" r="3"/></svg>
                         <span class="pc-nav-text">設定</span>
                     </button>
+                    <button class="pc-nav-item pc-nav-pro" type="button" data-open-pro aria-label="升級 Pro">
+                        <span class="nav-symbol" aria-hidden="true">★</span>
+                        <span class="pc-nav-text">升級 Pro <span class="pro-badge">PRO</span></span>
+                    </button>
                 </nav>
                 <button class="avatar-button desktop-avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar.png" class="avatar" alt="語音對話"></button>
             </aside>
@@ -103,6 +107,7 @@
         <footer class="mobile-footer">
             <nav class="mobile-nav" aria-label="主要導覽">
                 <button class="nav-button" type="button" data-open-settings aria-label="設定"><span aria-hidden="true">⚙</span></button>
+                <button class="nav-button nav-button-pro" type="button" data-open-pro aria-label="升級 Pro"><span aria-hidden="true">★</span></button>
                 <button class="nav-button" type="button" data-undo aria-label="復原" disabled><span aria-hidden="true">↶</span></button>
                 <button class="nav-button" type="button" data-redo aria-label="重做" disabled><span aria-hidden="true">↷</span></button>
                 <button class="mobile-add-button" type="button" data-add-blank aria-label="新增空白任務">＋</button>
@@ -316,6 +321,40 @@
         <div class="dialog-top"><div class="chat-title"><img src="assets/avatar.png" alt=""><div><h2>和星瞳聊聊</h2><p data-chat-status role="status">點擊下方按鈕開始錄音</p></div></div><button type="button" class="dialog-close" data-close-chat aria-label="關閉">×</button></div>
         <div class="chat-messages" data-chat-messages aria-live="polite"><p class="chat-empty">點右下方頭像開始說話，再點一次送出。</p></div>
         <div class="chat-controls"><button type="button" class="voice-avatar-control" data-record aria-label="開始錄音"><img src="assets/avatar.png" alt=""><span>點擊頭像開始錄音</span></button><div class="voice-actions"><button type="button" class="secondary-button" data-stop-voice hidden>停止語音</button><button type="button" class="secondary-button" data-retry-voice hidden>重試語音</button></div></div>
+    </dialog>
+
+    <!-- Pro 訂閱 Dialog -->
+    <dialog class="app-dialog pro-dialog" data-pro-dialog>
+        <form method="dialog" class="dialog-top"><h2>星願 Pro <span class="pro-badge">PRO</span></h2><button class="dialog-close" aria-label="關閉">×</button></form>
+        <div class="settings-scroll">
+            <div class="pro-tiers">
+                <div class="pro-tier-card">
+                    <div class="tier-header"><span class="tier-name">免費版</span><span class="tier-price">永久免費</span></div>
+                    <ul class="tier-features"><li>無限任務</li><li>AI 語音對話每日 3 次</li><li>含廣告</li></ul>
+                </div>
+                <div class="pro-tier-card">
+                    <div class="tier-header"><span class="tier-name">看廣告換額度</span><span class="tier-price">免費</span></div>
+                    <ul class="tier-features"><li>觀看廣告，換取 3 次 AI 語音額度</li></ul>
+                </div>
+                <div class="pro-tier-card tier-pro">
+                    <div class="tier-header"><span class="tier-name">Pro 訂閱</span><span class="tier-price"><strong>NT$150</strong> / 月</span></div>
+                    <ul class="tier-features"><li>無廣告</li><li>更多 AI 語音額度</li><li>多裝置同步</li></ul>
+                </div>
+            </div>
+            <div class="pro-register">
+                <div class="pro-register-title">此功能開發中，可先預約</div>
+                <p class="pro-register-hint">留下聯絡方式，上線時第一時間通知你。</p>
+                <form data-pro-form novalidate>
+                    <div class="pro-field"><label for="pro-name">姓名或暱稱 *</label><input id="pro-name" name="proName" type="text" maxlength="50" autocomplete="name"></div>
+                    <div class="pro-field"><label for="pro-email">Email *</label><input id="pro-email" name="proEmail" type="email" maxlength="100" autocomplete="email"></div>
+                    <div class="pro-field"><label for="pro-line">Line（選填）</label><input id="pro-line" name="proLineId" type="text" maxlength="50"></div>
+                    <div class="dialog-actions">
+                        <p class="pro-status" data-pro-status role="status"></p>
+                        <button type="submit" class="primary-button" data-pro-submit>預約通知我</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </dialog>
 </body>
 </html>
