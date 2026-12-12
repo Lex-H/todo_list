@@ -1421,7 +1421,7 @@ document.querySelector('[data-delete-all-todos]').addEventListener('click', () =
 
 // === 廣告控制 ===
 const ADS_STORAGE_KEY = 'sw_ads_disabled';
-const ADS_PW_HASH = '8d71e511ba5fec50c4afa7307d6ded6b0387b060d7b6efb00fa263ec4aae0032';
+const ADS_PW_HASH = '02927efad17a63b96fc3a48cc8dc7ff42de17d20c8a96bd7defd01068425080c';
 
 async function hashString(str) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
