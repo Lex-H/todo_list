@@ -575,3 +575,78 @@ button.pc-nav-item:not(:disabled):active { transform: scale(0.95) translateX(2px
 .ad-toast-text { flex: 1; font-size: .875rem; color: var(--text-main); }
 .ad-toast-btn { background: var(--accent-gold, #c9a84c); color: #000; border: none; border-radius: 8px; padding: 6px 12px; font-size: .8rem; cursor: pointer; white-space: nowrap; font-weight: 600; }
 .ad-toast-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.1rem; padding: 0 2px; line-height: 1; }
+
+/* === 頭像選擇器 === */
+.avatar-picker { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.avatar-pick-btn { width: 56px; height: 56px; padding: 0; border: 3px solid transparent; border-radius: 50%; cursor: pointer; background: transparent; transition: border-color .2s; }
+.avatar-pick-btn img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.avatar-pick-btn[aria-pressed="true"], .avatar-pick-btn:hover { border-color: var(--accent-gold); }
+
+/* === 主題選擇器 === */
+.theme-picker { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.theme-pick-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px; border: 3px solid transparent; border-radius: 14px; cursor: pointer; background: transparent; color: var(--text-main); font-size: 13px; transition: border-color .2s; }
+.theme-pick-btn[aria-pressed="true"], .theme-pick-btn:hover { border-color: var(--accent-gold); }
+.theme-preview { width: 72px; height: 50px; border-radius: 10px; border: 1px solid #0002; }
+.theme-preview-dark    { background: linear-gradient(135deg, #11121a 50%, #1e2030 50%); }
+.theme-preview-light   { background: linear-gradient(135deg, #f4f4f8 50%, #ffffff 50%); }
+.theme-preview-healing { background: linear-gradient(135deg, #FAF5F0 50%, #FFF8F6 50%); }
+
+/* === 白天主題 === */
+body.theme-light {
+    color-scheme: light;
+    --bg-color: #f4f4f8;
+    --sidebar-bg: #ebebf2;
+    --card-bg: #ffffff;
+    --nav-bg: #ebebf2;
+    --text-main: #1a1a2e;
+    --text-muted: #66668a;
+    --accent-gold: #c8903a;
+    --border-color: #d2d2e0;
+    --hover-bg: #e4e4ef;
+}
+body.theme-light .edit-input,
+body.theme-light .view-description,
+body.theme-light .key-field input,
+body.theme-light .label-add-input,
+body.theme-light .edit-field-input,
+body.theme-light .edit-field-textarea,
+body.theme-light .edit-field-select,
+body.theme-light .pro-tier-card,
+body.theme-light .pro-field input { background: #ebebf2; }
+body.theme-light .task-action:hover { background: #0000000c; }
+body.theme-light .label-bar-btn:hover { border-color: #c0c0d4; }
+body.theme-light .app-dialog { box-shadow: 0 24px 80px #0003; }
+body.theme-light .app-dialog::backdrop { background: #3030508a; backdrop-filter: blur(5px); }
+body.theme-light .mobile-add-button { box-shadow: 0 6px 18px #0003; }
+
+/* === 療愈風主題 === */
+body.theme-healing {
+    color-scheme: light;
+    --bg-color: #FAF5F0;
+    --sidebar-bg: #F3EAE4;
+    --card-bg: #FFF8F6;
+    --nav-bg: #F3EAE4;
+    --text-main: #3d2c2c;
+    --text-muted: #9b7b7b;
+    --accent-gold: #D98A9C;
+    --border-color: #e8d5cd;
+    --hover-bg: #F3EAE4;
+}
+body.theme-healing .view-chip,
+body.theme-healing .label-bar-btn.active { border-color: #9BB7C9; color: #9BB7C9; }
+body.theme-healing .view-chip { background: #9bb7c915; }
+body.theme-healing .label-bar-btn.active { background: #9bb7c920; }
+body.theme-healing .edit-input,
+body.theme-healing .view-description,
+body.theme-healing .key-field input,
+body.theme-healing .label-add-input,
+body.theme-healing .edit-field-input,
+body.theme-healing .edit-field-textarea,
+body.theme-healing .edit-field-select,
+body.theme-healing .pro-tier-card,
+body.theme-healing .pro-field input { background: #F3EAE4; }
+body.theme-healing .task-action:hover { background: #0000000c; }
+body.theme-healing .label-bar-btn:hover { border-color: #d4b8b0; }
+body.theme-healing .app-dialog { box-shadow: 0 24px 80px #0002; }
+body.theme-healing .app-dialog::backdrop { background: #3d1f1f66; backdrop-filter: blur(5px); }
+body.theme-healing .mobile-add-button { box-shadow: 0 6px 18px #d98a9c44; }
