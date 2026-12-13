@@ -1,6 +1,9 @@
 // === 常數與儲存 ===
 const STORAGE_KEY = 'starwish_todos';
 const LABELS_KEY = 'starwish_labels';
+const AVATAR_STORAGE_KEY = '_sw_avatar';
+const THEME_STORAGE_KEY  = '_sw_theme';
+const ONBOARDING_KEY     = '_sw_onboarded';
 const DEFAULT_LABELS = ['個人', '工作', '學習', '健康', '家庭', '朋友', '點子'];
 const TIME_BUCKET_LABELS = {
     today: '今天', week: '本周', month: '本月', other: '其他', inbox: 'Inbox 蒐集箱'
@@ -1381,6 +1384,53 @@ function setSettingsStatus(msg) {
     document.querySelector('[data-settings-status]').textContent = msg;
 }
 
+// === 頭像選擇 ===
+function applyAvatar(filename) {
+    const src = `assets/${filename}`;
+    document.querySelectorAll('img.avatar').forEach(img => { img.src = src; });
+    document.querySelectorAll('.voice-avatar-control img').forEach(img => { img.src = src; });
+    document.querySelectorAll('.chat-title img').forEach(img => { img.src = src; });
+    document.querySelectorAll('[data-avatar-picker] .avatar-pick-btn').forEach(btn => {
+        btn.setAttribute('aria-pressed', btn.dataset.avatar === filename ? 'true' : 'false');
+    });
+}
+
+function initAvatarPicker() {
+    const saved = localStorage.getItem(AVATAR_STORAGE_KEY) || 'avatar-girl.png';
+    applyAvatar(saved);
+    document.querySelectorAll('[data-avatar-picker]').forEach(picker => {
+        picker.addEventListener('click', e => {
+            const btn = e.target.closest('[data-avatar]');
+            if (!btn) return;
+            localStorage.setItem(AVATAR_STORAGE_KEY, btn.dataset.avatar);
+            applyAvatar(btn.dataset.avatar);
+        });
+    });
+}
+
+// === 主題選擇 ===
+function applyTheme(theme) {
+    document.body.classList.remove('theme-light', 'theme-healing');
+    if (theme === 'light')   document.body.classList.add('theme-light');
+    if (theme === 'healing') document.body.classList.add('theme-healing');
+    document.querySelectorAll('[data-theme-picker] .theme-pick-btn').forEach(btn => {
+        btn.setAttribute('aria-pressed', btn.dataset.theme === theme ? 'true' : 'false');
+    });
+}
+
+function initThemePicker() {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY) || 'dark';
+    applyTheme(saved);
+    document.querySelectorAll('[data-theme-picker]').forEach(picker => {
+        picker.addEventListener('click', e => {
+            const btn = e.target.closest('[data-theme]');
+            if (!btn) return;
+            localStorage.setItem(THEME_STORAGE_KEY, btn.dataset.theme);
+            applyTheme(btn.dataset.theme);
+        });
+    });
+}
+
 function showSettings() {
     keyInput.value = localStorage.getItem(API_KEY_STORAGE) || '';
     setSettingsStatus(keyInput.value ? t('API Key 已儲存在本機。') : '');
@@ -2225,6 +2275,8 @@ SuggestionDropdown.attachTo(document.getElementById('desktop-todo-input'));
 renderChatHistory();
 scrollChatToBottom();
 initFileStorage();
+initAvatarPicker();
+initThemePicker();
 
 // === 多語系：切換語言後重繪動態內容 ===
 function onLanguageChanged() {
@@ -2283,9 +2335,29 @@ window.onLangChange = onLanguageChanged;
         markChosen();
         setLang(picked);
         dialog.close();
+        if (!localStorage.getItem(ONBOARDING_KEY)) {
+            const avatarDlg = document.querySelector('[data-onboard-avatar]');
+            if (avatarDlg) avatarDlg.showModal();
+        }
     });
     dialog.showModal();
 })();
+
+// === 引導流程（頭像 → 主題） ===
+document.querySelector('[data-onboard-avatar-confirm]')?.addEventListener('click', () => {
+    document.querySelector('[data-onboard-avatar]').close();
+    const themeDlg = document.querySelector('[data-onboard-theme]');
+    if (themeDlg) themeDlg.showModal();
+});
+
+document.querySelector('[data-onboard-theme-confirm]')?.addEventListener('click', () => {
+    localStorage.setItem(ONBOARDING_KEY, '1');
+    document.querySelector('[data-onboard-theme]').close();
+});
+
+['[data-onboard-avatar]', '[data-onboard-theme]'].forEach(sel => {
+    document.querySelector(sel)?.addEventListener('cancel', e => e.preventDefault());
+});
 
 window.onFirebaseTodosUpdate = function (firebaseTodos) {
     if (!Array.isArray(firebaseTodos)) return;
