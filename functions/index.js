@@ -4,12 +4,18 @@ const admin = require('firebase-admin');
 admin.initializeApp();
 const db = admin.firestore();
 
+// main 分支：true；merge 到 launch/private 時改為 false（同 IS_LAUNCH 慣例）
+const IS_DEV = true;
+
 const ALLOWED_ORIGINS = [
     'https://lex-h.github.io',
-    'http://localhost:5500',
-    'http://127.0.0.1:5500',
-    'http://localhost',
-    'http://127.0.0.1'
+    'https://todo-list-launch.dream-huang-314.workers.dev',
+    ...(IS_DEV ? [
+        'http://localhost:5500',
+        'http://127.0.0.1:5500',
+        'http://localhost',
+        'http://127.0.0.1'
+    ] : [])
 ];
 
 const ALLOWED_MODELS = [

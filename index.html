@@ -63,7 +63,7 @@
                         <span class="pc-nav-text">升級 Pro <span class="pro-badge">PRO</span></span>
                     </button>
                 </nav>
-                <button class="avatar-button desktop-avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar.png" class="avatar" alt="語音對話"></button>
+                <button class="avatar-button desktop-avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar-girl.png" class="avatar" alt="語音對話"></button>
             </aside>
             <div class="pc-main-content">
                 <header class="pc-header">
@@ -97,7 +97,7 @@
         </div>
         <div class="mobile-account">
             <button class="view-toggle-btn" type="button" data-view-toggle aria-label="切換視圖">⊞</button>
-            <button class="avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar.png" class="avatar" alt="語音對話"></button>
+            <button class="avatar-button" type="button" data-voice-chat aria-label="開始語音對話"><img src="assets/avatar-girl.png" class="avatar" alt="語音對話"></button>
         </div>
         <footer class="mobile-footer">
             <nav class="mobile-nav" aria-label="主要導覽">
@@ -117,6 +117,22 @@
             <div class="settings-section settings-lang" data-no-i18n>
                 <label class="field-label" for="lang-select" style="margin-top:0">語言 / Language</label>
                 <select id="lang-select" class="edit-field-select"></select>
+            </div>
+            <div class="settings-section">
+                <div class="field-label" style="margin-top:0">AI 頭像</div>
+                <div class="avatar-picker" data-avatar-picker role="radiogroup" aria-label="選擇 AI 頭像">
+                    <button class="avatar-pick-btn" data-avatar="avatar-girl.png" aria-label="女生" aria-pressed="false"><img src="assets/avatar-girl.png" alt="女生"></button>
+                    <button class="avatar-pick-btn" data-avatar="avatar-boy.png"  aria-label="男生" aria-pressed="false"><img src="assets/avatar-boy.png"  alt="男生"></button>
+                    <button class="avatar-pick-btn" data-avatar="avatar-cat.png"  aria-label="貓貓" aria-pressed="false"><img src="assets/avatar-cat.png"  alt="貓貓"></button>
+                </div>
+            </div>
+            <div class="settings-section">
+                <div class="field-label" style="margin-top:0">UI 外觀</div>
+                <div class="theme-picker" data-theme-picker role="radiogroup" aria-label="選擇 UI 外觀">
+                    <button class="theme-pick-btn" data-theme="dark"    aria-pressed="false"><div class="theme-preview theme-preview-dark"></div><span>黑夜</span></button>
+                    <button class="theme-pick-btn" data-theme="light"   aria-pressed="false"><div class="theme-preview theme-preview-light"></div><span>白天</span></button>
+                    <button class="theme-pick-btn" data-theme="healing" aria-pressed="false"><div class="theme-preview theme-preview-healing"></div><span>療愈風</span></button>
+                </div>
             </div>
             <p class="dialog-description">填入自己的 Gemini API Key，或留空使用每日免費額度。</p>
             <label class="field-label" for="api-key-input">Gemini API Key（選填）</label>
@@ -187,6 +203,34 @@
             <div class="lang-options" data-lang-options role="radiogroup" aria-label="Language"></div>
         </div>
         <div class="dialog-actions"><button type="button" class="primary-button" data-lang-confirm>OK · 確定</button></div>
+    </dialog>
+
+    <!-- 引導：選擇 AI 頭像 -->
+    <dialog class="app-dialog onboard-dialog" data-onboard-avatar>
+        <div class="dialog-top"><h2>選擇 AI 頭像</h2></div>
+        <div class="settings-scroll">
+            <p class="dialog-description">這是陪伴你完成願望的 AI 夥伴，之後可在設定中更換。</p>
+            <div class="avatar-picker" data-avatar-picker role="radiogroup" aria-label="選擇 AI 頭像">
+                <button class="avatar-pick-btn" data-avatar="avatar-girl.png" aria-label="女生" aria-pressed="false"><img src="assets/avatar-girl.png" alt="女生"></button>
+                <button class="avatar-pick-btn" data-avatar="avatar-boy.png"  aria-label="男生" aria-pressed="false"><img src="assets/avatar-boy.png"  alt="男生"></button>
+                <button class="avatar-pick-btn" data-avatar="avatar-cat.png"  aria-label="貓貓" aria-pressed="false"><img src="assets/avatar-cat.png"  alt="貓貓"></button>
+            </div>
+        </div>
+        <div class="dialog-actions"><button type="button" class="primary-button" data-onboard-avatar-confirm>下一步 →</button></div>
+    </dialog>
+
+    <!-- 引導：選擇 UI 外觀 -->
+    <dialog class="app-dialog onboard-dialog" data-onboard-theme>
+        <div class="dialog-top"><h2>選擇 UI 外觀</h2></div>
+        <div class="settings-scroll">
+            <p class="dialog-description">之後可在設定中更換。</p>
+            <div class="theme-picker" data-theme-picker role="radiogroup" aria-label="選擇 UI 外觀">
+                <button class="theme-pick-btn" data-theme="dark"    aria-pressed="false"><div class="theme-preview theme-preview-dark"></div><span>黑夜</span></button>
+                <button class="theme-pick-btn" data-theme="light"   aria-pressed="false"><div class="theme-preview theme-preview-light"></div><span>白天</span></button>
+                <button class="theme-pick-btn" data-theme="healing" aria-pressed="false"><div class="theme-preview theme-preview-healing"></div><span>療愈風</span></button>
+            </div>
+        </div>
+        <div class="dialog-actions"><button type="button" class="primary-button" data-onboard-theme-confirm>開始使用 ✦</button></div>
     </dialog>
 
     <!-- 完整編輯 Dialog -->
@@ -335,9 +379,9 @@
 
     <!-- 語音對話 Dialog -->
     <dialog class="app-dialog chat-dialog" data-chat-dialog>
-        <div class="dialog-top"><div class="chat-title"><img src="assets/avatar.png" alt=""><div><h2>和星瞳聊聊</h2><p data-chat-status role="status">點擊下方按鈕開始錄音</p></div></div><button type="button" class="dialog-close" data-close-chat aria-label="關閉">×</button></div>
+        <div class="dialog-top"><div class="chat-title"><img src="assets/avatar-girl.png" alt=""><div><h2>和星瞳聊聊</h2><p data-chat-status role="status">點擊下方按鈕開始錄音</p></div></div><button type="button" class="dialog-close" data-close-chat aria-label="關閉">×</button></div>
         <div class="chat-messages" data-chat-messages aria-live="polite"><p class="chat-empty">點右下方頭像開始說話，再點一次送出。</p></div>
-        <div class="chat-controls"><button type="button" class="voice-avatar-control" data-record aria-label="開始錄音"><img src="assets/avatar.png" alt=""><span>點擊頭像開始錄音</span></button><div class="voice-actions"><button type="button" class="secondary-button" data-stop-voice hidden>停止語音</button><button type="button" class="secondary-button" data-retry-voice hidden>重試語音</button></div></div>
+        <div class="chat-controls"><button type="button" class="voice-avatar-control" data-record aria-label="開始錄音"><img src="assets/avatar-girl.png" alt=""><span>點擊頭像開始錄音</span></button><div class="voice-actions"><button type="button" class="secondary-button" data-stop-voice hidden>停止語音</button><button type="button" class="secondary-button" data-retry-voice hidden>重試語音</button></div></div>
     </dialog>
 
     <dialog class="app-dialog ad-reward-dialog" data-ad-reward-dialog>

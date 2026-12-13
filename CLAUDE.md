@@ -1,5 +1,9 @@
 # 星願清單 (Starwish) — 專案規則
 
+## ⏳ 待完成事項
+
+- [ ] **Firebase Functions CORS 更新**：Cloudflare 部署成功後，執行 `firebase deploy --only functions` 讓 `functions/index.js` 的白名單（含 `todo-list-launch.dream-huang-314.workers.dev`）生效。完成後刪除此條。
+
 ## 分支工作流程
 
 所有開發工作在 `main` 分支進行。測試通過後，視情況手動推送至以下分支：
