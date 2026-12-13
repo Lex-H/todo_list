@@ -1320,7 +1320,7 @@ const CHAT_STORAGE_KEY = 'starwish_chat_history';
 const CHAT_HISTORY_DAYS = 3;
 // 部署 Firebase Function 後，把下方空字串換成你的 Function URL
 // 格式：https://geminiproxy-XXXXXXXX-de.a.run.app
-const GEMINI_PROXY_URL = '';
+const GEMINI_PROXY_URL = 'https://asia-east1-todo-list-launch-test.cloudfunctions.net/geminiProxy';
 const DAILY_PROXY_LIMIT = 10;
 const settingsDialog = document.querySelector('[data-settings-dialog]');
 const chatDialog = document.querySelector('[data-chat-dialog]');

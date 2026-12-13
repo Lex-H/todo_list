@@ -13,6 +13,8 @@ const ALLOWED_ORIGINS = [
     ...(IS_DEV ? [
         'http://localhost:5500',
         'http://127.0.0.1:5500',
+        'http://localhost:5501',
+        'http://127.0.0.1:5501',
         'http://localhost',
         'http://127.0.0.1'
     ] : [])
@@ -115,15 +117,22 @@ exports.geminiProxy = onRequest(
             return;
         }
 
-        const userId = await getUserId(req);
-        const { allowed, remaining } = await checkRateLimit(userId);
-        if (!allowed) {
+        let rateLimitResult = { allowed: true, remaining: DAILY_LIMIT };
+        try {
+            const userId = await getUserId(req);
+            rateLimitResult = await checkRateLimit(userId);
+        } catch (e) {
+            // Firestore 未就緒時跳過速率限制，不影響功能
+            console.warn('[rateLimits] Firestore unavailable, skipping:', e.message);
+        }
+        if (!rateLimitResult.allowed) {
             res.status(429).json({
                 error: `今日免費次數已用完（每天 ${DAILY_LIMIT} 次）。請在設定中填入自己的 Gemini API Key 繼續使用。`,
                 remaining: 0
             });
             return;
         }
+        const remaining = rateLimitResult.remaining;
 
         try {
             const apiKey = process.env.GEMINI_API_KEY;
