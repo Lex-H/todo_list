@@ -1291,6 +1291,7 @@ function toggleTodo(id) {
         : todo);
     persistTodos();
     renderList();
+    if (completed) maybeShowAd();
 }
 
 function deleteTodo(row, id) {
@@ -1438,10 +1439,55 @@ function showSettings() {
 
 document.querySelectorAll('[data-open-settings]').forEach(button => button.addEventListener('click', showSettings));
 
+// === Pro 訂閱價格：動態匯率換算 ===
+async function fetchUsdRates() {
+    const CACHE_KEY = 'sw_usd_rates';
+    try {
+        const cached = sessionStorage.getItem(CACHE_KEY);
+        if (cached) return JSON.parse(cached);
+        const res = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json');
+        const data = await res.json();
+        sessionStorage.setItem(CACHE_KEY, JSON.stringify(data.usd));
+        return data.usd;
+    } catch { return null; }
+}
+
+async function updateProPrice() {
+    const amountEl = document.querySelector('[data-pro-price-amount]');
+    const noteEl = document.querySelector('[data-pro-price-note]');
+    if (!amountEl || !noteEl) return;
+    const BASE_USD = 3;
+    const LANG_CFG = {
+        'zh-TW': { code: 'TWD', rateKey: 'twd', locale: 'zh-TW', decimals: 0 },
+        'ja':    { code: 'JPY', rateKey: 'jpy', locale: 'ja-JP', decimals: 0 },
+        'zh-CN': { code: 'CNY', rateKey: 'cny', locale: 'zh-CN', decimals: 1 },
+        'de':    { code: 'EUR', rateKey: 'eur', locale: 'de-DE', decimals: 2 },
+        'fr':    { code: 'EUR', rateKey: 'eur', locale: 'fr-FR', decimals: 2 },
+        'es':    { code: 'EUR', rateKey: 'eur', locale: 'es-ES', decimals: 2 },
+    };
+    const FALLBACK = { twd: 32, jpy: 155, cny: 7.3, eur: 0.92 };
+    const lang = getLang();
+    const cfg = LANG_CFG[lang];
+    if (!cfg) { amountEl.textContent = '$3'; noteEl.textContent = ''; return; }
+    const rates = await fetchUsdRates() || FALLBACK;
+    const rate = rates[cfg.rateKey] || FALLBACK[cfg.rateKey];
+    if (!rate) { amountEl.textContent = '$3'; noteEl.textContent = ''; return; }
+    const localAmount = BASE_USD * rate;
+    let formatted;
+    try {
+        formatted = new Intl.NumberFormat(cfg.locale, {
+            style: 'currency', currency: cfg.code,
+            minimumFractionDigits: cfg.decimals, maximumFractionDigits: cfg.decimals,
+        }).format(localAmount);
+    } catch { formatted = localAmount.toFixed(cfg.decimals); }
+    amountEl.textContent = formatted;
+    noteEl.textContent = '≈ $3';
+}
+
 // === Pro 訂閱預約 ===
 const proDialog = document.querySelector('[data-pro-dialog]');
 document.querySelectorAll('[data-open-pro]').forEach(button => button.addEventListener('click', () => {
-    sfx.open(); proDialog.showModal();
+    sfx.open(); proDialog.showModal(); updateProPrice();
 }));
 
 document.querySelector('[data-pro-form]').addEventListener('submit', async (event) => {
@@ -1525,47 +1571,112 @@ document.querySelector('[data-delete-all-todos]').addEventListener('click', () =
     setSettingsStatus(t('已刪除所有待辦事項。'));
 });
 
-// === 廣告控制 ===
-const ADS_STORAGE_KEY = 'sw_ads_disabled';
+// === Direct Link 廣告 ===
+const AD_LINK = 'https://uplcm.com/4/12475246';
+const AD_DISABLED_KEY = 'sw_ads_disabled';
+const AD_FIRST_VISIT_KEY = 'sw_first_visit';
+const AD_DATE_KEY = 'sw_ad_date';
+const AD_COUNT_KEY = 'sw_ad_count';
+const AD_LAST_KEY = 'sw_ad_last';
 const ADS_PW_HASH = '02927efad17a63b96fc3a48cc8dc7ff42de17d20c8a96bd7defd01068425080c';
+
+if (!localStorage.getItem(AD_FIRST_VISIT_KEY)) {
+    localStorage.setItem(AD_FIRST_VISIT_KEY, Date.now());
+}
 
 async function hashString(str) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+function _triggerAd() {
+    const today = new Date().toISOString().slice(0, 10);
+    const adDate = localStorage.getItem(AD_DATE_KEY);
+    const count = adDate === today ? Number(localStorage.getItem(AD_COUNT_KEY) || 0) : 0;
+    localStorage.setItem(AD_DATE_KEY, today);
+    localStorage.setItem(AD_COUNT_KEY, count + 1);
+    localStorage.setItem(AD_LAST_KEY, Date.now());
+    _showAdToast();
+}
+
+let _adToastTimer = null;
+function _showAdToast() {
+    const toast = document.getElementById('ad-toast');
+    if (!toast) return;
+    const textEl = toast.querySelector('.ad-toast-text');
+    if (textEl) textEl.textContent = t('🌟 喜歡星願清單？點此廣告支持開發者');
+    const btn = document.getElementById('ad-toast-btn');
+    if (btn) btn.textContent = t('前往');
+    toast.hidden = false;
+    requestAnimationFrame(() => toast.classList.add('show'));
+    clearTimeout(_adToastTimer);
+    _adToastTimer = setTimeout(_hideAdToast, 10000);
+}
+
+function _hideAdToast() {
+    const toast = document.getElementById('ad-toast');
+    if (!toast) return;
+    toast.classList.remove('show');
+    setTimeout(() => { toast.hidden = true; }, 300);
+}
+
+document.getElementById('ad-toast-btn')?.addEventListener('click', () => {
+    window.open(AD_LINK, '_blank', 'noopener,noreferrer');
+    _hideAdToast();
+});
+document.getElementById('ad-toast-close')?.addEventListener('click', _hideAdToast);
+
+function maybeShowAd() {
+    if (localStorage.getItem(AD_DISABLED_KEY) === '1') return;
+    const firstVisit = Number(localStorage.getItem(AD_FIRST_VISIT_KEY));
+    if (!firstVisit || (Date.now() - firstVisit) < 8 * 24 * 60 * 60 * 1000) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const adDate = localStorage.getItem(AD_DATE_KEY);
+    const count = adDate === today ? Number(localStorage.getItem(AD_COUNT_KEY) || 0) : 0;
+    if (count >= 2) return;
+    const last = Number(localStorage.getItem(AD_LAST_KEY) || 0);
+    if (last && (Date.now() - last) < 4 * 60 * 60 * 1000) return;
+    _triggerAd();
+}
+
+// === 管理員模式 ===
 function updateAdsUI() {
-    const disabled = localStorage.getItem(ADS_STORAGE_KEY) === '1';
+    const disabled = localStorage.getItem(AD_DISABLED_KEY) === '1';
     const statusEl = document.getElementById('ads-status-text');
     const btn = document.getElementById('ads-toggle-btn');
     if (!statusEl || !btn) return;
-    if (disabled) {
-        statusEl.textContent = t('廣告已關閉（下次重新整理後生效）');
-        btn.textContent = t('重新開啟廣告');
-    } else {
-        statusEl.textContent = t('廣告已開啟（預設）');
-        btn.textContent = t('關閉廣告');
-    }
+    statusEl.textContent = disabled ? t('廣告已關閉（下次重新整理後生效）') : t('廣告已開啟（預設）');
+    btn.textContent = disabled ? t('重新開啟廣告') : t('關閉廣告');
 }
 
-document.getElementById('ads-toggle-btn')?.addEventListener('click', async () => {
-    const disabled = localStorage.getItem(ADS_STORAGE_KEY) === '1';
-    if (disabled) {
-        localStorage.removeItem(ADS_STORAGE_KEY);
-        updateAdsUI();
-        setSettingsStatus(t('廣告已重新開啟，重新整理後生效。'));
-        return;
-    }
-    const pw = window.prompt(t('請輸入管理員密碼以關閉廣告：'));
+document.getElementById('admin-unlock-btn')?.addEventListener('click', async () => {
+    const pw = window.prompt(t('請輸入管理員密碼：'));
     if (pw === null) return;
     const hash = await hashString(pw);
     if (hash !== ADS_PW_HASH) {
-        setSettingsStatus(t('密碼錯誤，無法關閉廣告。'));
+        setSettingsStatus(t('密碼錯誤，無法開啟管理員模式。'));
         return;
     }
-    localStorage.setItem(ADS_STORAGE_KEY, '1');
+    document.getElementById('admin-panel').hidden = false;
+    document.getElementById('admin-unlock-section').hidden = true;
     updateAdsUI();
-    setSettingsStatus(t('廣告已關閉，重新整理後生效。'));
+    setSettingsStatus(t('管理員模式已開啟。'));
+});
+
+document.getElementById('ads-toggle-btn')?.addEventListener('click', () => {
+    const disabled = localStorage.getItem(AD_DISABLED_KEY) === '1';
+    if (disabled) {
+        localStorage.removeItem(AD_DISABLED_KEY);
+    } else {
+        localStorage.setItem(AD_DISABLED_KEY, '1');
+    }
+    updateAdsUI();
+    setSettingsStatus(disabled ? t('廣告已重新開啟，重新整理後生效。') : t('廣告已關閉，重新整理後生效。'));
+});
+
+document.getElementById('admin-test-ad-btn')?.addEventListener('click', () => {
+    _showAdToast();
+    setSettingsStatus(t('廣告已觸發。'));
 });
 
 document.getElementById('fs-link-btn')?.addEventListener('click', async () => {
@@ -2185,6 +2296,7 @@ function onLanguageChanged() {
     }
     const select = document.getElementById('lang-select');
     if (select) select.value = getLang();
+    updateProPrice();
 }
 window.onLangChange = onLanguageChanged;
 

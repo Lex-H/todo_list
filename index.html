@@ -3,7 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="monetag" content="dcae07e3cf0fd83b4cda47a2c7809504">
     <meta name="theme-color" content="#0f0e0e">
     <title>星願清單</title>
     <script src="branch-config.js"></script>
@@ -15,11 +14,6 @@
     <script defer src="i18n.js"></script>
     <script defer src="firebase.js"></script>
     <script defer src="app.js"></script>
-    <!-- 广告区块：受去广告功能控制 -->
-    <!-- [已停用] 旧广告 zone=12470832 (n6wxm/vignette)
-    <script>if(localStorage.getItem('sw_ads_disabled')!=='1'){(function(s){s.dataset.zone='12470832',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))}</script>
-    -->
-    <script>if(localStorage.getItem('sw_ads_disabled')!=='1'){(function(s){s.dataset.zone='12475245',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))}</script>
 </head>
 <body>
     <div id="desktop-ui">
@@ -159,13 +153,21 @@
                     <button type="button" class="secondary-button" data-delete-all-todos>刪除所有待辦事項</button>
                 </div>
             </div>
-            <div class="settings-section">
-                <div class="field-label" style="margin-top:0">廣告顯示</div>
+            <div class="settings-section" id="admin-unlock-section">
+                <div class="field-label" style="margin-top:0">管理員模式</div>
+                <button type="button" class="secondary-button" id="admin-unlock-btn">輸入密碼解鎖</button>
+            </div>
+            <div class="settings-section" id="admin-panel" hidden>
+                <div class="field-label" style="margin-top:0">🔐 管理員模式</div>
                 <div class="fs-status-row">
                     <span id="ads-status-text">廣告已開啟（預設）</span>
                     <button type="button" class="secondary-button" id="ads-toggle-btn">關閉廣告</button>
                 </div>
-                <p class="dialog-hint" style="margin-top:4px">關閉廣告需輸入管理員密碼，變更於下次重新整理後生效。</p>
+                <p class="dialog-hint" style="margin-top:4px">關閉後廣告不再自動彈出，重新整理後生效。</p>
+                <div style="margin-top:12px">
+                    <button type="button" class="secondary-button" id="admin-test-ad-btn">測試廣告</button>
+                    <p class="dialog-hint" style="margin-top:4px">立即顯示廣告 Toast，忽略所有時間限制。</p>
+                </div>
             </div>
             <div class="settings-section">
                 <div class="field-label" style="margin-top:0">支持開發</div>
@@ -367,7 +369,7 @@
                     <ul class="tier-features"><li>觀看廣告，換取 3 次 AI 語音額度</li></ul>
                 </div>
                 <div class="pro-tier-card tier-pro">
-                    <div class="tier-header"><span class="tier-name">Pro 訂閱</span><span class="tier-price"><strong>NT$150</strong> / 月</span></div>
+                    <div class="tier-header"><span class="tier-name">Pro 訂閱</span><span class="tier-price"><strong data-pro-price-amount>$3</strong><span data-pro-price-note class="tier-price-note"></span> / 月</span></div>
                     <ul class="tier-features"><li>無廣告</li><li>更多 AI 語音額度</li><li>多裝置同步</li></ul>
                 </div>
             </div>
@@ -386,5 +388,10 @@
             </div>
         </div>
     </dialog>
+    <div class="ad-toast" id="ad-toast" hidden>
+        <span class="ad-toast-text">🌟 喜歡星願清單？點此廣告支持開發者</span>
+        <button class="ad-toast-btn" id="ad-toast-btn">前往</button>
+        <button class="ad-toast-close" id="ad-toast-close" aria-label="關閉">✕</button>
+    </div>
 </body>
 </html>

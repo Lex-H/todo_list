@@ -1,4 +1,4 @@
-// === 多語系 (i18n) ===
+﻿// === 多語系 (i18n) ===
 // 以繁體中文原文作為 key；zh-TW 直接回傳原文，其他語言查表，查不到就退回原文。
 // 靜態 HTML 文字由 applyI18n() 掃描 DOM 自動替換（不需在 HTML 加標記）；
 // 程式動態產生的文字用 t('原文 {參數}', { 參數: 值 })。
@@ -185,6 +185,13 @@
         '請輸入管理員密碼以關閉廣告：': ['Enter the admin password to turn off ads:', '広告をオフにするには管理者パスワードを入力してください：', '请输入管理员密码以关闭广告：', 'Admin-Passwort zum Ausschalten der Werbung eingeben:', 'Saisissez le mot de passe administrateur pour désactiver les publicités :', 'Introduce la contraseña de administrador para desactivar los anuncios:'],
         '密碼錯誤，無法關閉廣告。': ['Wrong password — ads were not turned off.', 'パスワードが違うため、広告をオフにできません。', '密码错误，无法关闭广告。', 'Falsches Passwort – Werbung nicht ausgeschaltet.', 'Mot de passe incorrect — les publicités n’ont pas été désactivées.', 'Contraseña incorrecta: no se desactivaron los anuncios.'],
         '廣告已關閉，重新整理後生效。': ['Ads turned off; refresh to apply.', '広告をオフにしました。再読み込み後に反映されます。', '广告已关闭，刷新后生效。', 'Werbung ausgeschaltet; nach dem Neuladen aktiv.', 'Publicités désactivées ; rechargez pour appliquer.', 'Anuncios desactivados; recarga para aplicar.'],
+        '請輸入管理員密碼：': ['Enter admin password:', '管理者パスワードを入力してください：', '请输入管理员密码：', 'Admin-Passwort eingeben:', 'Saisissez le mot de passe administrateur :', 'Introduce la contraseña de administrador:'],
+        '密碼錯誤，無法開啟管理員模式。': ['Wrong password — admin mode not unlocked.', 'パスワードが違うため、管理者モードを開けません。', '密码错误，无法开启管理员模式。', 'Falsches Passwort – Adminmodus nicht entsperrt.', 'Mot de passe incorrect — mode administrateur non activé.', 'Contraseña incorrecta: modo administrador no activado.'],
+        '管理員模式已開啟。': ['Admin mode unlocked.', '管理者モードが開きました。', '管理员模式已开启。', 'Adminmodus entsperrt.', 'Mode administrateur activé.', 'Modo administrador activado.'],
+        '3 秒後觸發廣告…': ['Triggering ad in 3 seconds…', '3秒後に広告を表示します…', '3 秒后触发广告…', 'Anzeige in 3 Sekunden…', 'Publicité dans 3 secondes…', 'Anuncio en 3 segundos…'],
+        '廣告已觸發。': ['Ad triggered.', '広告を表示しました。', '广告已触发。', 'Anzeige ausgelöst.', 'Publicité déclenchée.', 'Anuncio activado.'],
+        '🌟 喜歡星願清單？點此廣告支持開發者': ['🌟 Like Starwish? Tap the ad to support the developer', '🌟 気に入りましたか？広告をクリックして開発者を支援', '🌟 喜欢星愿清单？点此广告支持开发者', '🌟 Starwish gefallen? Klick die Anzeige und unterstütze den Entwickler', '🌟 Vous aimez Starwish ? Cliquez sur la pub pour soutenir', '🌟 ¿Te gusta Starwish? Haz clic en el anuncio para apoyar'],
+        '前往': ['Go', '前へ', '前往', 'Los', 'Voir', 'Ir'],
         '已匯出 {n} 筆任務。': ['Exported {n} task(s).', '{n} 件のタスクをエクスポートしました。', '已导出 {n} 条任务。', '{n} Aufgabe(n) exportiert.', '{n} tâche(s) exportée(s).', '{n} tarea(s) exportada(s).'],
         '格式錯誤': ['Invalid format', '形式エラー', '格式错误', 'Ungültiges Format', 'Format invalide', 'Formato no válido'],
         '已匯入 {n} 筆任務。': ['Imported {n} task(s).', '{n} 件のタスクをインポートしました。', '已导入 {n} 条任务。', '{n} Aufgabe(n) importiert.', '{n} tâche(s) importée(s).', '{n} tarea(s) importada(s).'],
