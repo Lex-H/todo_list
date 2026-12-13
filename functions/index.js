@@ -5,7 +5,7 @@ admin.initializeApp();
 const db = admin.firestore();
 
 // main 分支：true；merge 到 launch/private 時改為 false（同 IS_LAUNCH 慣例）
-const IS_DEV = true;
+const IS_DEV = false;
 
 const ALLOWED_ORIGINS = [
     'https://lex-h.github.io',
