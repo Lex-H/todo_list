@@ -1927,6 +1927,46 @@ let lastReplyText = '';
 let currentAudioUrl = null;
 let currentAudio = null;
 let chatBusy = false;
+let discardRecording = false;
+let chatGeneration = 0;
+
+function resetRecordButtonUi() {
+    recordButton.querySelector('span').textContent = t('點擊頭像開始錄音');
+    recordButton.setAttribute('aria-label', t('開始錄音'));
+    recordButton.classList.remove('recording');
+}
+
+function releaseRecordingTracks() {
+    recordingStream?.getTracks().forEach(track => track.stop());
+    recordingStream = null;
+}
+
+function stopTtsPlayback() {
+    if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        currentAudio = null;
+    }
+    stopVoiceButton.hidden = true;
+    if (currentAudioUrl) {
+        URL.revokeObjectURL(currentAudioUrl);
+        currentAudioUrl = null;
+    }
+}
+
+function teardownChat() {
+    chatGeneration++;
+    discardRecording = true;
+    if (mediaRecorder?.state === 'recording') {
+        mediaRecorder.stop();
+    } else {
+        releaseRecordingTracks();
+        resetRecordButtonUi();
+        discardRecording = false;
+    }
+    stopTtsPlayback();
+    if (!chatBusy) recordButton.disabled = false;
+}
 
 function loadChatHistory() {
     try {
@@ -2148,10 +2188,9 @@ function applyVoiceCommands(command) {
     return results.join('\n\n') || t('我聽到了。');
 }
 
-async function speakReply(text) {
-    currentAudio?.pause();
-    currentAudio = null;
-    stopVoiceButton.hidden = true;
+async function speakReply(text, ttsGen = chatGeneration) {
+    if (ttsGen !== chatGeneration) return;
+    stopTtsPlayback();
     const key = localStorage.getItem(API_KEY_STORAGE);
     setChatStatus(t('正在準備語音…'));
     retryVoiceButton.hidden = true;
@@ -2166,6 +2205,7 @@ async function speakReply(text) {
         const result = key
             ? await geminiRequest('https://generativelanguage.googleapis.com/v1beta/interactions', key, ttsBody)
             : await geminiProxyRequest(ttsBody);
+        if (ttsGen !== chatGeneration) return;
         const audioData = result.output_audio?.data || result.steps?.flatMap(step => step.content || []).find(item => item.type === 'audio')?.data;
         if (!audioData) throw new Error(t('沒有收到語音資料。'));
         if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
@@ -2179,10 +2219,17 @@ async function speakReply(text) {
             stopVoiceButton.hidden = true;
             setChatStatus(t('語音播放完成。'));
         }, { once: true });
+        if (ttsGen !== chatGeneration) {
+            URL.revokeObjectURL(currentAudioUrl);
+            currentAudioUrl = null;
+            currentAudio = null;
+            return;
+        }
         await audio.play();
         stopVoiceButton.hidden = false;
         setChatStatus(t('正在播放語音…'));
     } catch (error) {
+        if (ttsGen !== chatGeneration) return;
         setChatStatus(t('文字已保留；語音生成失敗：{msg}', { msg: error.message }));
         retryVoiceButton.hidden = false;
     }
@@ -2190,6 +2237,7 @@ async function speakReply(text) {
 
 async function submitRecording(blob) {
     if (chatBusy) return;
+    const myGen = chatGeneration;
     chatBusy = true;
     recordButton.disabled = true;
     setChatStatus(t('正在聆聽並思考…'));
@@ -2199,15 +2247,15 @@ async function submitRecording(blob) {
         const reply = applyVoiceCommands(command);
         lastReplyText = reply;
         addChatMessage('assistant', reply);
-        setChatStatus(t('文字回覆已送達。'));
-        speakReply(reply);
+        if (myGen === chatGeneration) setChatStatus(t('文字回覆已送達。'));
+        if (myGen === chatGeneration) speakReply(reply, myGen);
     } catch (error) {
-        setChatStatus(error.message);
         addChatMessage('assistant', t('發生問題：{msg}', { msg: error.message }));
-        recordButton.disabled = false;
+        if (myGen === chatGeneration) setChatStatus(error.message);
+        if (myGen === chatGeneration) recordButton.disabled = false;
     } finally {
         chatBusy = false;
-        if (mediaRecorder?.state !== 'recording') recordButton.disabled = false;
+        if (myGen === chatGeneration && mediaRecorder?.state !== 'recording') recordButton.disabled = false;
     }
 }
 
@@ -2223,13 +2271,12 @@ async function startRecording() {
         recordingChunks = [];
         mediaRecorder.addEventListener('dataavailable', event => { if (event.data.size) recordingChunks.push(event.data); });
         mediaRecorder.addEventListener('stop', () => {
+            const discard = discardRecording;
+            discardRecording = false;
             const blob = new Blob(recordingChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-            recordingStream?.getTracks().forEach(track => track.stop());
-            recordingStream = null;
-            recordButton.querySelector('span').textContent = t('點擊頭像開始錄音');
-            recordButton.setAttribute('aria-label', t('開始錄音'));
-            recordButton.classList.remove('recording');
-            if (blob.size) submitRecording(blob);
+            releaseRecordingTracks();
+            resetRecordButtonUi();
+            if (!discard && blob.size) submitRecording(blob);
         }, { once: true });
         mediaRecorder.start();
         recordButton.querySelector('span').textContent = t('錄音中，再點頭像送出');
@@ -2243,6 +2290,7 @@ async function startRecording() {
 
 document.querySelectorAll('[data-voice-chat]').forEach(button => button.addEventListener('click', () => {
     if (!chatDialog.open) {
+        discardRecording = false;
         sfx.open(); chatDialog.showModal();
         scrollChatToBottom();
         startRecording();
@@ -2252,17 +2300,12 @@ recordButton.addEventListener('click', () => {
     if (mediaRecorder?.state === 'recording') mediaRecorder.stop();
     else startRecording();
 });
-document.querySelector('[data-close-chat]').addEventListener('click', () => {
-    if (mediaRecorder?.state === 'recording') mediaRecorder.stop();
-    chatDialog.close();
-});
+document.querySelector('[data-close-chat]').addEventListener('click', () => { chatDialog.close(); });
+chatDialog.addEventListener('close', () => { teardownChat(); });
 retryVoiceButton.addEventListener('click', () => { if (lastReplyText) speakReply(lastReplyText); });
 stopVoiceButton.addEventListener('click', () => {
     if (!currentAudio) return;
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
-    currentAudio = null;
-    stopVoiceButton.hidden = true;
+    stopTtsPlayback();
     setChatStatus(t('已停止語音播放。'));
 });
 
