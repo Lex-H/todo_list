@@ -101,26 +101,140 @@
         </div>
         <footer class="mobile-footer">
             <nav class="mobile-nav" aria-label="主要導覽">
-                <button class="nav-button" type="button" data-open-settings aria-label="設定"><span aria-hidden="true">⚙</span></button>
                 <button class="nav-button nav-button-pro" type="button" data-open-pro aria-label="升級 Pro"><span aria-hidden="true">★</span></button>
+                <button class="nav-button" type="button" data-open-settings aria-label="設定"><span aria-hidden="true">⚙</span></button>
                 <button class="nav-button" type="button" data-undo aria-label="復原" disabled><span aria-hidden="true">↶</span></button>
                 <button class="nav-button" type="button" data-redo aria-label="重做" disabled><span aria-hidden="true">↷</span></button>
-                <button class="mobile-add-button" type="button" data-add-blank aria-label="新增空白任務">＋</button>
+                <button class="mobile-add-button" type="button" data-add-blank aria-label="新增空白任務"><span aria-hidden="true">＋</span></button>
             </nav>
         </footer>
     </div>
+
+    <!-- 登入 / 註冊 Dialog -->
+    <dialog class="app-dialog auth-dialog" data-auth-dialog>
+        <div class="dialog-top auth-dialog-top">
+            <div class="auth-tabs">
+                <button class="auth-tab auth-tab-active" data-auth-tab="login" type="button">登入</button>
+                <button class="auth-tab" data-auth-tab="register" type="button">註冊</button>
+            </div>
+            <button class="dialog-close" type="button" data-close-auth aria-label="關閉">×</button>
+        </div>
+        <!-- 登入 panel -->
+        <div class="auth-panel" data-auth-panel="login">
+            <div class="auth-form-group">
+                <label class="field-label" for="auth-login-email">電子郵件</label>
+                <input id="auth-login-email" type="email" class="edit-field-input" data-auth-email placeholder="your@email.com" autocomplete="email">
+            </div>
+            <div class="auth-form-group">
+                <label class="field-label" for="auth-login-password">密碼</label>
+                <input id="auth-login-password" type="password" class="edit-field-input" data-auth-password placeholder="••••••" autocomplete="current-password">
+            </div>
+            <p data-auth-error class="auth-error" hidden></p>
+            <div class="dialog-actions">
+                <button type="button" class="primary-button" data-auth-submit-login>登入</button>
+            </div>
+            <div class="auth-divider"><span>或</span></div>
+            <button type="button" class="auth-google-btn" data-auth-google>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+                用 Google 帳號繼續
+            </button>
+        </div>
+        <!-- 註冊 panel -->
+        <div class="auth-panel" data-auth-panel="register" hidden>
+            <div class="auth-form-group">
+                <label class="field-label" for="auth-reg-name">暱稱</label>
+                <input id="auth-reg-name" type="text" class="edit-field-input" data-auth-name placeholder="你的名字" autocomplete="nickname">
+            </div>
+            <div class="auth-form-group">
+                <label class="field-label" for="auth-reg-email">電子郵件</label>
+                <input id="auth-reg-email" type="email" class="edit-field-input" data-auth-reg-email placeholder="your@email.com" autocomplete="email">
+            </div>
+            <div class="auth-form-group">
+                <label class="field-label" for="auth-reg-password">密碼（至少 6 位）</label>
+                <input id="auth-reg-password" type="password" class="edit-field-input" data-auth-reg-password placeholder="••••••" autocomplete="new-password">
+            </div>
+            <div class="auth-form-group">
+                <label class="field-label" for="auth-reg-confirm">確認密碼</label>
+                <input id="auth-reg-confirm" type="password" class="edit-field-input" data-auth-reg-confirm placeholder="••••••" autocomplete="new-password">
+            </div>
+            <p data-auth-reg-error class="auth-error" hidden></p>
+            <div class="dialog-actions">
+                <button type="button" class="primary-button" data-auth-submit-register>建立帳號</button>
+            </div>
+            <div class="auth-divider"><span>或</span></div>
+            <button type="button" class="auth-google-btn" data-auth-google>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+                用 Google 帳號繼續
+            </button>
+        </div>
+    </dialog>
+
+    <!-- 會員資料 Dialog -->
+    <dialog class="app-dialog profile-dialog" data-profile-dialog>
+        <div class="dialog-top">
+            <h2>會員資料</h2>
+            <button class="dialog-close" type="button" data-close-profile aria-label="關閉">×</button>
+        </div>
+        <div class="settings-scroll">
+            <div class="profile-header">
+                <img class="profile-photo" data-profile-photo src="" alt="頭像">
+                <div class="profile-info">
+                    <span class="profile-display-name" data-profile-display-name>-</span>
+                    <span class="profile-email" data-profile-email>-</span>
+                    <span class="profile-joined" data-profile-joined></span>
+                </div>
+            </div>
+            <div class="settings-section">
+                <label class="field-label" for="profile-name-input" style="margin-top:0">修改暱稱</label>
+                <div class="key-field">
+                    <input id="profile-name-input" type="text" class="edit-field-input" data-profile-name-input placeholder="輸入新暱稱" autocomplete="nickname">
+                    <button type="button" class="secondary-button" data-profile-save-name>儲存</button>
+                </div>
+            </div>
+            <div class="settings-section" data-profile-password-section hidden>
+                <label class="field-label" for="profile-new-password" style="margin-top:0">修改密碼</label>
+                <div class="key-field">
+                    <input id="profile-new-password" type="password" class="edit-field-input" data-profile-new-password placeholder="新密碼（至少 6 位）" autocomplete="new-password">
+                    <button type="button" class="secondary-button" data-profile-save-password>修改</button>
+                </div>
+            </div>
+            <p data-profile-status class="dialog-hint" role="status"></p>
+            <div class="settings-section">
+                <button type="button" class="secondary-button auth-logout-btn" data-firebase-logout>登出</button>
+            </div>
+        </div>
+    </dialog>
 
     <!-- 設定 Dialog -->
     <dialog class="app-dialog settings-dialog" data-settings-dialog>
         <form method="dialog" class="dialog-top"><h2>設定</h2><button class="dialog-close" aria-label="關閉">×</button></form>
         <div class="settings-scroll">
+            <!-- 帳號 / 登入 -->
+            <div class="settings-section settings-account">
+                <!-- 未登入 -->
+                <div data-open-auth class="account-login-row" style="cursor:pointer">
+                    <span class="account-icon">◎</span>
+                    <div>
+                        <div class="account-name">登入 / 註冊</div>
+                        <div class="account-sub">雲端同步你的待辦事項</div>
+                    </div>
+                </div>
+                <!-- 已登入 -->
+                <div data-open-profile class="account-login-row" hidden style="cursor:pointer">
+                    <img class="account-avatar" data-profile-photo src="" alt="頭像">
+                    <div>
+                        <div class="account-name" data-profile-nav-name>會員</div>
+                        <div class="account-sub">點擊查看會員資料</div>
+                    </div>
+                </div>
+            </div>
             <div class="settings-section settings-lang" data-no-i18n>
                 <label class="field-label" for="lang-select" style="margin-top:0" data-lang-label>語言 / Language</label>
                 <select id="lang-select" class="edit-field-select"></select>
             </div>
             <div class="settings-section">
-                <div class="field-label" style="margin-top:0">AI 頭像</div>
-                <div class="avatar-picker" data-avatar-picker role="radiogroup" aria-label="選擇 AI 頭像">
+                <div class="field-label" style="margin-top:0">切換 AI 角色</div>
+                <div class="avatar-picker" data-avatar-picker role="radiogroup" aria-label="切換 AI 角色">
                     <button class="avatar-pick-btn" data-character="girl" aria-label="星瞳" aria-pressed="false"><img src="assets/avatar-girl.png" alt="星瞳"></button>
                     <button class="avatar-pick-btn" data-character="boy"  aria-label="墨辰" aria-pressed="false"><img src="assets/avatar-boy.png"  alt="墨辰"></button>
                     <button class="avatar-pick-btn" data-character="cat"  aria-label="麻糬" aria-pressed="false"><img src="assets/avatar-cat.png"  alt="麻糬"></button>
@@ -209,12 +323,12 @@
         <div class="dialog-actions"><button type="button" class="primary-button" data-lang-confirm>OK · 確定</button></div>
     </dialog>
 
-    <!-- 引導：選擇 AI 頭像 -->
+    <!-- 引導：切換 AI 角色 -->
     <dialog class="app-dialog onboard-dialog" data-onboard-avatar>
-        <div class="dialog-top"><h2>選擇 AI 頭像</h2></div>
+        <div class="dialog-top"><h2>切換 AI 角色</h2></div>
         <div class="settings-scroll">
             <p class="dialog-description">這是陪伴你完成願望的 AI 夥伴，之後可在設定中更換。</p>
-            <div class="avatar-picker" data-avatar-picker role="radiogroup" aria-label="選擇 AI 頭像">
+            <div class="avatar-picker" data-avatar-picker role="radiogroup" aria-label="切換 AI 角色">
                 <button class="avatar-pick-btn" data-character="girl" aria-label="星瞳" aria-pressed="false"><img src="assets/avatar-girl.png" alt="星瞳"></button>
                 <button class="avatar-pick-btn" data-character="boy"  aria-label="墨辰" aria-pressed="false"><img src="assets/avatar-boy.png"  alt="墨辰"></button>
                 <button class="avatar-pick-btn" data-character="cat"  aria-label="麻糬" aria-pressed="false"><img src="assets/avatar-cat.png"  alt="麻糬"></button>

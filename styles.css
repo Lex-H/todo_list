@@ -64,7 +64,7 @@ button.pc-nav-item:disabled:hover { background: transparent; color: var(--text-m
 /* ── Avatar ── */
 .avatar { width: 60px; height: 60px; border: 2px solid var(--accent-gold); border-radius: 50%; object-fit: cover; }
 .avatar-button { display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
-.avatar-button:hover .avatar, .avatar-button:focus-visible .avatar { box-shadow: 0 0 0 4px #dfb36b55; }
+.avatar-button:focus-visible .avatar { box-shadow: 0 0 0 4px #dfb36b55; }
 .avatar-button:focus-visible, .nav-button:focus-visible, .mobile-add-button:focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 3px; }
 
 /* ── Todo list ── */
@@ -194,7 +194,7 @@ button.pc-nav-item:disabled:hover { background: transparent; color: var(--text-m
 .nav-button { flex: 1; min-height: 54px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--text-main); cursor: pointer; }
 .nav-button span { font-size: 25px; line-height: 1; color: var(--border-color); }
 .nav-button:disabled { opacity: .38; cursor: default; }
-.mobile-add-button { flex: 0 0 auto; width: 52px; height: 52px; border: 0; border-radius: 16px; background: var(--accent-gold); color: #17120a; font-size: 34px; line-height: 1; box-shadow: 0 6px 18px #0007; cursor: pointer; }
+.mobile-add-button { flex: 1; min-height: 54px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--accent-gold); cursor: pointer; }
 
 /* ── Shared dialog base ── */
 dialog:not([open]) { display: none; }
@@ -425,17 +425,19 @@ dialog:not([open]) { display: none; }
 .secondary-button { position: relative; overflow: hidden; transition: transform .1s, background .15s; }
 .secondary-button:active { transform: scale(0.95); }
 
-/* ── Mobile add button pulse glow ── */
-@keyframes mobile-add-glow {
-    0%, 100% { box-shadow: 0 6px 18px #0007; }
-    50%       { box-shadow: 0 6px 18px #0007, 0 0 0 7px rgba(223,179,107,0.14); }
+/* ── Mobile add button ── */
+.mobile-add-button { position: relative; overflow: hidden; transition: background .15s, transform .1s; }
+.mobile-add-button:active { transform: scale(0.9); }
+
+/* ── Avatar button pulse glow ── */
+@keyframes avatar-glow {
+    0%, 100% { box-shadow: 0 0 0 0px rgba(223,179,107,0); }
+    50%       { box-shadow: 0 0 0 6px rgba(223,179,107,0.18); }
 }
-.mobile-add-button {
-    position: relative; overflow: hidden;
-    animation: mobile-add-glow 2.8s ease-in-out infinite;
-    transition: transform .1s;
-}
-.mobile-add-button:active { transform: scale(0.9); animation: none; }
+.avatar-button { animation: avatar-glow 2.8s ease-in-out infinite; }
+.avatar-button:hover { animation-duration: 0.8s; }
+.avatar-button:hover .avatar { box-shadow: 0 0 0 7px #dfb36b44; }
+.avatar-button:active { transform: scale(0.93); animation: none; }
 
 /* ── Check-box burst（勾選 / 取消完成） ── */
 @keyframes check-burst {
@@ -537,6 +539,7 @@ button.pc-nav-item:not(:disabled):active { transform: scale(0.95) translateX(2px
 .pc-nav-pro .nav-symbol { color: var(--accent-gold); }
 .pc-nav-pro:hover { color: var(--accent-gold); }
 .nav-button.nav-button-pro span { color: var(--accent-gold); }
+.mobile-add-button span { font-size: 35px; line-height: 1; color: var(--accent-gold); }
 .pro-tiers { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .pro-tier-card { padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 14px; background: #151621; }
 .pro-tier-card.tier-pro { border-color: var(--accent-gold); background: #dfb36b0d; }
@@ -619,7 +622,6 @@ body.theme-light .app-dialog { box-shadow: 0 24px 80px #0003; }
 body.theme-light .app-dialog::backdrop { background: #3030508a; backdrop-filter: blur(5px); }
 body.theme-light .chat-bubble.assistant { background: #ffffff; border-color: #d2d2e0; color: #1a1a2e; }
 body.theme-light .chat-bubble.user { background: #d9d9f0; color: #1a1a2e; }
-body.theme-light .mobile-add-button { box-shadow: 0 6px 18px #0003; }
 
 /* === 療愈風主題 === */
 body.theme-healing {
@@ -651,6 +653,44 @@ body.theme-healing .task-action:hover { background: #0000000c; }
 body.theme-healing .label-bar-btn:hover { border-color: #d4b8b0; }
 body.theme-healing .app-dialog { box-shadow: 0 24px 80px #0002; }
 body.theme-healing .app-dialog::backdrop { background: #3d1f1f66; backdrop-filter: blur(5px); }
-body.theme-healing .mobile-add-button { box-shadow: 0 6px 18px #d98a9c44; }
 body.theme-healing .chat-bubble.assistant { background: #FFF8F6; border-color: #e8d5cd; color: #3d2c2c; }
 body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
+
+/* === Settings 帳號列 === */
+.settings-account { padding: 2px 0 4px; }
+.account-login-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-color); transition: background .15s; }
+.account-login-row:hover { background: var(--hover-bg); }
+.account-icon { font-size: 28px; width: 40px; height: 40px; display: grid; place-items: center; flex: 0 0 auto; }
+.account-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border-color); flex: 0 0 auto; }
+.account-name { font-size: 15px; font-weight: 600; }
+.account-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+/* === Auth Dialog === */
+.auth-dialog { width: 360px; max-width: calc(100vw - 32px); }
+.auth-dialog-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
+.auth-tabs { display: flex; gap: 0; flex: 1; }
+.auth-tab { flex: 1; padding: 10px 0 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font-size: 15px; font-weight: 600; cursor: pointer; transition: color .2s, border-color .2s; }
+.auth-tab:hover { color: var(--text-main); }
+.auth-tab-active { color: var(--accent-gold) !important; border-bottom-color: var(--accent-gold) !important; }
+.auth-panel { padding: 0 2px 4px; }
+.auth-form-group { margin-bottom: 14px; }
+.auth-error { color: #e06060; font-size: 13px; margin: -6px 0 10px; display: block; }
+.auth-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0; color: var(--text-muted); font-size: 13px; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border-color); }
+.auth-google-btn { width: 100%; padding: 10px 16px; border: 1px solid var(--border-color); border-radius: 10px; background: transparent; color: var(--text-main); font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background .2s, border-color .2s; }
+.auth-google-btn:hover { background: var(--hover-bg); border-color: var(--accent-gold); }
+.auth-google-btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+
+/* === Profile Dialog === */
+.profile-dialog { width: 380px; max-width: calc(100vw - 32px); }
+.profile-header { display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); margin-bottom: 4px; }
+.profile-photo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-color); flex: 0 0 auto; }
+.profile-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.profile-display-name { font-size: 17px; font-weight: 700; }
+.profile-email { font-size: 13px; color: var(--text-muted); word-break: break-all; }
+.profile-joined { font-size: 12px; color: var(--text-muted); }
+.auth-logout-btn { color: #e06060 !important; border-color: #e06060 !important; }
+.auth-logout-btn:hover { background: #e0606015 !important; }
+
+/* === Nav auth button name === */
+.pc-nav-auth-name { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

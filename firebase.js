@@ -74,8 +74,13 @@
     function updateAuthUI(user) {
         document.querySelectorAll('[data-firebase-login]').forEach(el => { el.hidden = !!user; });
         document.querySelectorAll('[data-firebase-logout]').forEach(el => { el.hidden = !user; });
+        document.querySelectorAll('[data-open-auth]').forEach(el => { el.hidden = !!user; });
+        document.querySelectorAll('[data-open-profile]').forEach(el => { el.hidden = !user; });
         document.querySelectorAll('[data-sync-name]').forEach(el => {
             el.textContent = user ? (user.displayName?.split(' ')[0] || t('已登入')) : '';
+        });
+        document.querySelectorAll('[data-profile-nav-name]').forEach(el => {
+            el.textContent = user ? (user.displayName?.split(' ')[0] || '會員') : '';
         });
     }
 
@@ -99,6 +104,35 @@
         },
         getIdToken() {
             return currentUser ? currentUser.getIdToken() : Promise.resolve(null);
+        },
+        async registerWithEmail(name, email, password) {
+            const cred = await auth.createUserWithEmailAndPassword(email, password);
+            if (name) await cred.user.updateProfile({ displayName: name });
+            updateAuthUI(cred.user);
+            return cred;
+        },
+        signInWithEmail(email, password) {
+            return auth.signInWithEmailAndPassword(email, password);
+        },
+        async updateDisplayName(name) {
+            if (!currentUser) throw new Error('未登入');
+            await currentUser.updateProfile({ displayName: name });
+            updateAuthUI(currentUser);
+        },
+        updatePassword(newPassword) {
+            if (!currentUser) throw new Error('未登入');
+            return currentUser.updatePassword(newPassword);
+        },
+        getProfile() {
+            if (!currentUser) return null;
+            return {
+                uid: currentUser.uid,
+                displayName: currentUser.displayName,
+                email: currentUser.email,
+                photoURL: currentUser.photoURL,
+                isEmailProvider: currentUser.providerData.some(p => p.providerId === 'password'),
+                createdAt: currentUser.metadata.creationTime,
+            };
         },
         saveTodos(todos) {
             if (!currentUser) return;
@@ -127,7 +161,8 @@
             });
         }
         if (event.target.closest('[data-firebase-logout]')) {
-            if (window.confirm(t('確定要登出雲端同步嗎？資料仍保留在本機。'))) {
+            if (window.confirm(t('確定要登出嗎？資料仍保留在本機。'))) {
+                document.querySelector('[data-profile-dialog]')?.close();
                 window.StarwishFirebase.signOut();
             }
         }
