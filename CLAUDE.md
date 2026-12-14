@@ -9,6 +9,25 @@
 
 > ⚠️ `launch` 分支部署到正式環境前，記得把所有 GCP/Firebase 資源切換到 DREAM314 帳戶，包含更新 `app.js` 的 `GEMINI_PROXY_URL`、`firebase.js` 的 config、以及重新設定 Secret Manager 的 `GEMINI_API_KEY`。
 
+## 互動設計規範（動畫 & 音效）
+
+**每次新增按鈕或任何用戶互動功能時，必須詢問用戶：「要不要加動畫和音效？」**
+
+- 完成任務打勾、刪除、新增、切換視圖、開關 Dialog… 等所有互動點都適用
+- 詢問時簡短說明：這個互動可以加什麼動畫（例如彈跳、淡入、滑出）以及什麼音效（例如輕點聲、完成音、錯誤提示音）
+- 如果用戶說要加，再討論細節；說不加就跳過，不要自作主張加進去
+- 已有互動功能但還沒有動畫/音效的地方，不需要主動補回去——只針對「這次新增的」
+
+## 多語系規則（i18n）
+
+**任何新增 UI 文字，都必須同步更新 `i18n.js` 的 TABLE，加入全部 12 種語言翻譯（en, ja, zh-CN, de, fr, es, ko, pt, ru, id, vi, it）。**
+
+- 靜態 HTML 文字：在 TABLE 加入對應 key → 值陣列（12 個元素）
+- JS 動態產生的文字：用 `t('原文', {參數})` 而非直接寫字串
+- TABLE key 必須與 HTML 文字**完全一致**（包含標點、符號）
+- 若文字不需翻譯（如 logo、admin-only、`data-no-i18n` 區塊），在 PR 說明中標注理由
+- 新增後以 `node --check i18n.js` 確認語法，以及 `Object.values(TABLE).filter(v=>v.length!==12)` 確認每筆都有 12 語
+
 ## ⏳ 待完成事項
 
 - [ ] **Firebase Functions CORS 更新**：Cloudflare 部署成功後，執行 `firebase deploy --only functions` 讓 `functions/index.js` 的白名單（含 `todo-list-launch.dream-huang-314.workers.dev`）生效。完成後刪除此條。

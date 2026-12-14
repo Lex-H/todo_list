@@ -617,6 +617,8 @@ body.theme-light .task-action:hover { background: #0000000c; }
 body.theme-light .label-bar-btn:hover { border-color: #c0c0d4; }
 body.theme-light .app-dialog { box-shadow: 0 24px 80px #0003; }
 body.theme-light .app-dialog::backdrop { background: #3030508a; backdrop-filter: blur(5px); }
+body.theme-light .chat-bubble.assistant { background: #ffffff; border-color: #d2d2e0; color: #1a1a2e; }
+body.theme-light .chat-bubble.user { background: #d9d9f0; color: #1a1a2e; }
 body.theme-light .mobile-add-button { box-shadow: 0 6px 18px #0003; }
 
 /* === 療愈風主題 === */
@@ -650,3 +652,5 @@ body.theme-healing .label-bar-btn:hover { border-color: #d4b8b0; }
 body.theme-healing .app-dialog { box-shadow: 0 24px 80px #0002; }
 body.theme-healing .app-dialog::backdrop { background: #3d1f1f66; backdrop-filter: blur(5px); }
 body.theme-healing .mobile-add-button { box-shadow: 0 6px 18px #d98a9c44; }
+body.theme-healing .chat-bubble.assistant { background: #FFF8F6; border-color: #e8d5cd; color: #3d2c2c; }
+body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
