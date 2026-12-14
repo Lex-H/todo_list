@@ -121,9 +121,9 @@
             <div class="settings-section">
                 <div class="field-label" style="margin-top:0">AI 頭像</div>
                 <div class="avatar-picker" data-avatar-picker role="radiogroup" aria-label="選擇 AI 頭像">
-                    <button class="avatar-pick-btn" data-avatar="avatar-girl.png" aria-label="女生" aria-pressed="false"><img src="assets/avatar-girl.png" alt="女生"></button>
-                    <button class="avatar-pick-btn" data-avatar="avatar-boy.png"  aria-label="男生" aria-pressed="false"><img src="assets/avatar-boy.png"  alt="男生"></button>
-                    <button class="avatar-pick-btn" data-avatar="avatar-cat.png"  aria-label="貓貓" aria-pressed="false"><img src="assets/avatar-cat.png"  alt="貓貓"></button>
+                    <button class="avatar-pick-btn" data-character="girl" aria-label="星瞳" aria-pressed="false"><img src="assets/avatar-girl.png" alt="星瞳"></button>
+                    <button class="avatar-pick-btn" data-character="boy"  aria-label="墨辰" aria-pressed="false"><img src="assets/avatar-boy.png"  alt="墨辰"></button>
+                    <button class="avatar-pick-btn" data-character="cat"  aria-label="麻糬" aria-pressed="false"><img src="assets/avatar-cat.png"  alt="麻糬"></button>
                 </div>
             </div>
             <div class="settings-section">
@@ -184,6 +184,10 @@
                     <button type="button" class="secondary-button" id="admin-test-ad-btn">測試廣告</button>
                     <p class="dialog-hint" style="margin-top:4px">立即顯示廣告 Toast，忽略所有時間限制。</p>
                 </div>
+                <div style="margin-top:12px">
+                    <button type="button" class="secondary-button" id="admin-ai-unlimited-btn">AI 使用無限制</button>
+                    <p class="dialog-hint" style="margin-top:4px">開啟後不受每日次數限制，再按一次可恢復限制。</p>
+                </div>
             </div>
             <div class="settings-section">
                 <div class="field-label" style="margin-top:0">支持開發</div>
@@ -211,9 +215,9 @@
         <div class="settings-scroll">
             <p class="dialog-description">這是陪伴你完成願望的 AI 夥伴，之後可在設定中更換。</p>
             <div class="avatar-picker" data-avatar-picker role="radiogroup" aria-label="選擇 AI 頭像">
-                <button class="avatar-pick-btn" data-avatar="avatar-girl.png" aria-label="女生" aria-pressed="false"><img src="assets/avatar-girl.png" alt="女生"></button>
-                <button class="avatar-pick-btn" data-avatar="avatar-boy.png"  aria-label="男生" aria-pressed="false"><img src="assets/avatar-boy.png"  alt="男生"></button>
-                <button class="avatar-pick-btn" data-avatar="avatar-cat.png"  aria-label="貓貓" aria-pressed="false"><img src="assets/avatar-cat.png"  alt="貓貓"></button>
+                <button class="avatar-pick-btn" data-character="girl" aria-label="星瞳" aria-pressed="false"><img src="assets/avatar-girl.png" alt="星瞳"></button>
+                <button class="avatar-pick-btn" data-character="boy"  aria-label="墨辰" aria-pressed="false"><img src="assets/avatar-boy.png"  alt="墨辰"></button>
+                <button class="avatar-pick-btn" data-character="cat"  aria-label="麻糬" aria-pressed="false"><img src="assets/avatar-cat.png"  alt="麻糬"></button>
             </div>
         </div>
         <div class="dialog-actions"><button type="button" class="primary-button" data-onboard-avatar-confirm>下一步 →</button></div>
@@ -379,7 +383,7 @@
 
     <!-- 語音對話 Dialog -->
     <dialog class="app-dialog chat-dialog" data-chat-dialog>
-        <div class="dialog-top"><div class="chat-title"><img src="assets/avatar-girl.png" alt=""><div><h2>和星瞳聊聊</h2><p data-chat-status role="status">點擊下方按鈕開始錄音</p></div></div><button type="button" class="dialog-close" data-close-chat aria-label="關閉">×</button></div>
+        <div class="dialog-top"><div class="chat-title"><img src="assets/avatar-girl.png" alt=""><div><h2 data-chat-title data-no-i18n>和星瞳聊聊</h2><p data-chat-status role="status">點擊下方按鈕開始錄音</p></div></div><button type="button" class="dialog-close" data-close-chat aria-label="關閉">×</button></div>
         <div class="chat-messages" data-chat-messages aria-live="polite"><p class="chat-empty">點右下方頭像開始說話，再點一次送出。</p></div>
         <div class="chat-controls"><button type="button" class="voice-avatar-control" data-record aria-label="開始錄音"><img src="assets/avatar-girl.png" alt=""><span>點擊頭像開始錄音</span></button><div class="voice-actions"><button type="button" class="secondary-button" data-stop-voice hidden>停止語音</button><button type="button" class="secondary-button" data-retry-voice hidden>重試語音</button></div></div>
     </dialog>
