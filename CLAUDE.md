@@ -30,6 +30,7 @@
 
 ## ⏳ 待完成事項
 
+- [ ] **感謝名單頁面**：商業化上線前，在設定頁加入「感謝名單」按鈕，開啟一個 Dialog，列出所有對這個 App 有貢獻的人、組織、模組與工具（Firebase、Gemini API、Cloudflare、開發工具、協作者等）。完成後刪除此條。
 - [ ] **Firebase Functions CORS 更新**：Cloudflare 部署成功後，執行 `firebase deploy --only functions` 讓 `functions/index.js` 的白名單（含 `todo-list-launch.dream-huang-314.workers.dev`）生效。完成後刪除此條。
 - [ ] **代理路徑 AI 功能全部失效（文字＋語音）**：清除 localStorage 的 API Key 後，文字 AI 回覆和語音 TTS 走代理路徑均失敗。有自己的 API Key 時功能正常。需排查方向：① ckfly 帳戶的 Gemini API Key 是否有權限存取 `v1beta/interactions` 端點及 `gemini-3.5-flash-lite`、`gemini-3.8-flash-tts` 模型；② proxy 的 `fetch` 轉發邏輯是否正確帶入 key 和 body；③ Firebase Cloud Function log 裡的實際錯誤訊息（Firebase Console → Functions → 記錄）。
 
