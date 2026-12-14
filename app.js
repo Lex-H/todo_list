@@ -620,7 +620,11 @@ function finishDrag(event) {
     const container = row.parentElement;
     const orderedIds = [...container.querySelectorAll('.todo-item')].map(item => item.dataset.id);
     const byId = new Map(todos.map(item => [String(item.id), item]));
-    const reorderedTodos = orderedIds.map(id => byId.get(id)).filter(Boolean);
+    const visibleSet = new Set(orderedIds);
+    const slots = [];
+    todos.forEach((item, index) => { if (visibleSet.has(String(item.id))) slots.push(index); });
+    const reorderedTodos = [...todos];
+    orderedIds.forEach((id, k) => { reorderedTodos[slots[k]] = byId.get(id); });
     const reordered = orderedIds.some((id, index) => id !== state.initialOrder[index]);
     let hierarchyUpdate = null;
     if (state.axis === 'horizontal' && state.canIndent && state.horizontalDelta > 20) {
