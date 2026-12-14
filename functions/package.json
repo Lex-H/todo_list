@@ -3,7 +3,7 @@
   "description": "Starwish Gemini API proxy with rate limiting",
   "main": "index.js",
   "engines": {
-    "node": "18"
+    "node": "22"
   },
   "dependencies": {
     "firebase-admin": "^12.0.0",

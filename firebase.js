@@ -12,7 +12,14 @@
     //   appId: "1:1234567890:web:abcdef123456"
     // };
     // ════════════════════════════════════════════════════════
-    const FIREBASE_CONFIG = null;
+    const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyAJHA6F0NrxCkUxPdIHwOLkimQzeM4psc8",
+        authDomain: "todo-list-launch-test.firebaseapp.com",
+        projectId: "todo-list-launch-test",
+        storageBucket: "todo-list-launch-test.firebasestorage.app",
+        messagingSenderId: "828270363227",
+        appId: "1:828270363227:web:1c1cb4a2ea7b62332b357e"
+    };
 
     // ════════════════════════════════════════════════════════
     // Firestore 安全規則（貼到 Firebase Console → Firestore → 規則）：
