@@ -1361,7 +1361,7 @@ const CHAT_STORAGE_KEY = 'starwish_chat_history';
 const CHAT_HISTORY_DAYS = 3;
 // 部署 Firebase Function 後，把下方空字串換成你的 Function URL
 // 格式：https://geminiproxy-XXXXXXXX-de.a.run.app
-const GEMINI_PROXY_URL = '';
+const GEMINI_PROXY_URL = 'https://asia-east1-todo-list-launch-test.cloudfunctions.net/geminiProxy';
 const DAILY_PROXY_LIMIT = 10;
 const settingsDialog = document.querySelector('[data-settings-dialog]');
 const chatDialog = document.querySelector('[data-chat-dialog]');
@@ -1587,7 +1587,9 @@ document.querySelector('[data-save-key]').addEventListener('click', () => {
     sfx.save();
     setSettingsStatus(t('已自動儲存在這台裝置。'));
 });
+let _apiKeyJustCleared = false;
 keyInput.addEventListener('input', () => {
+    if (_apiKeyJustCleared) { _apiKeyJustCleared = false; return; }
     if (keyInput.value.trim()) {
         localStorage.setItem(API_KEY_STORAGE, keyInput.value.trim());
         setSettingsStatus(t('輸入內容已自動儲存在這台裝置。'));
@@ -1596,6 +1598,7 @@ keyInput.addEventListener('input', () => {
 document.querySelector('[data-clear-key]').addEventListener('click', () => {
     localStorage.removeItem(API_KEY_STORAGE);
     keyInput.value = '';
+    _apiKeyJustCleared = true;
     setSettingsStatus(t('已清除本機 API Key。'));
 });
 document.querySelector('[data-clear-chat]').addEventListener('click', () => {
@@ -1965,17 +1968,33 @@ async function geminiRequest(url, key, body) {
     return data;
 }
 
-let proxyRemainingToday = null;
+function getProxyUsageKey() {
+    return `starwish_proxy_usage_${new Date().toISOString().slice(0, 10)}`;
+}
+function getProxyUsageCount() {
+    return parseInt(localStorage.getItem(getProxyUsageKey()) || '0', 10);
+}
+function checkAndIncrProxyUsage() {
+    const key = getProxyUsageKey();
+    const count = parseInt(localStorage.getItem(key) || '0', 10);
+    if (count >= DAILY_PROXY_LIMIT) return false;
+    localStorage.setItem(key, String(count + 1));
+    return true;
+}
 function updateProxyUsageUI() {
     const el = document.querySelector('[data-proxy-remaining]');
     if (!el) return;
     if (!GEMINI_PROXY_URL || localStorage.getItem(API_KEY_STORAGE)) { el.hidden = true; return; }
     el.hidden = false;
-    el.textContent = proxyRemainingToday !== null
-        ? t('今日免費次數剩餘：{n} 次（共 {max} 次）', { n: proxyRemainingToday, max: DAILY_PROXY_LIMIT })
-        : t('今日免費次數：每天 {max} 次', { max: DAILY_PROXY_LIMIT });
+    const used = getProxyUsageCount();
+    const remaining = Math.max(0, DAILY_PROXY_LIMIT - used);
+    el.textContent = t('今日免費次數剩餘：{n} 次（共 {max} 次）', { n: remaining, max: DAILY_PROXY_LIMIT });
 }
 async function geminiProxyRequest(body) {
+    if (!checkAndIncrProxyUsage()) {
+        updateProxyUsageUI();
+        throw new Error(t('今日免費次數已用完（每天 {max} 次）。請在設定中填入自己的 Gemini API Key 繼續使用。', { max: DAILY_PROXY_LIMIT }));
+    }
     const headers = { 'Content-Type': 'application/json' };
     if (window.StarwishFirebase?.getIdToken) {
         const token = await window.StarwishFirebase.getIdToken().catch(() => null);
@@ -1987,13 +2006,11 @@ async function geminiProxyRequest(body) {
         body: JSON.stringify(body)
     });
     const data = await response.json().catch(() => ({}));
-    const remaining = response.headers.get('X-Proxy-Remaining');
-    if (remaining !== null) {
-        proxyRemainingToday = parseInt(remaining, 10);
-        updateProxyUsageUI();
+    updateProxyUsageUI();
+    if (!response.ok) {
+        const err = Array.isArray(data) ? data[0]?.error : data.error;
+        throw new Error((typeof err === 'string' ? err : err?.message) || t('代理請求失敗（{status}）。', { status: response.status }));
     }
-    if (response.status === 429) throw new Error(data.error || t('今日免費次數已用完，請在設定中填入自己的 Gemini API Key。'));
-    if (!response.ok) throw new Error(data.error?.message || t('代理請求失敗（{status}）。', { status: response.status }));
     return data;
 }
 
@@ -2327,6 +2344,18 @@ initAvatarPicker();
 initThemePicker();
 
 // === 多語系：切換語言後重繪動態內容 ===
+const LANG_NATIVE_WORDS = {
+    'zh-CN': '语言', ja: '言語', ko: '언어', de: 'Sprache',
+    fr: 'Langue', es: 'Idioma', pt: 'Idioma', ru: 'Язык',
+    id: 'Bahasa', vi: 'Ngôn ngữ', it: 'Lingua',
+};
+function updateLangLabel() {
+    const el = document.querySelector('[data-lang-label]');
+    if (!el) return;
+    const native = LANG_NATIVE_WORDS[getLang()];
+    el.textContent = native ? `${native} / 語言 / Language` : '語言 / Language';
+}
+
 function onLanguageChanged() {
     if (!localStorage.getItem(STORAGE_KEY)) todos = makeStarterTodos();
     updateDateText();
@@ -2348,6 +2377,7 @@ function onLanguageChanged() {
     }
     const select = document.getElementById('lang-select');
     if (select) select.value = getLang();
+    updateLangLabel();
     updateProPrice();
 }
 window.onLangChange = onLanguageChanged;
@@ -2360,6 +2390,7 @@ window.onLangChange = onLanguageChanged;
         select.value = currentLang();
         select.addEventListener('change', () => { markChosen(); setLang(select.value); });
     }
+    updateLangLabel();
     const dialog = document.querySelector('[data-lang-dialog]');
     const options = document.querySelector('[data-lang-options]');
     if (!dialog || !options || isChosen()) return;
