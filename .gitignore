@@ -7,11 +7,14 @@
 
 
 # --- AI 指示與本地規範（不推遠端）---
-# CLAUDE.md 及類似的 AI 指示檔案、開發規範、操作記錄，只留本機，不推 GitHub。
-# 規則：以下類型的檔案新增時，必須同步加進此區塊：
-#   - CLAUDE.md（Claude AI 指示與專案規範）
-#   - 任何 AI 操作紀錄、prompt 草稿、個人開發備忘
+# 以下檔案只在本機 git commit（用 git add -f），絕對不推 GitHub。
+# pre-push hook（.githooks/pre-push）為第二道防線。
+# 新增同類型檔案時，必須加進此區塊。
 CLAUDE.md
+GEMINI.md
+AGENTS.md
+PROJECT_GUIDE.md
+.cursor/
 
 # --- 本地個人資料（不推遠端）---
 Ideas：將我的日常系統融入星願清單.md
