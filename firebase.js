@@ -132,6 +132,7 @@
             stopListening();
             currentUser = user;
             updateAuthUI(user);
+            window.onFirebaseAuthState?.(!!user);
             if (user) {
                 window.onFirebaseSignedIn?.(user.uid);
                 startListening();

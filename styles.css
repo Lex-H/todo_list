@@ -679,6 +679,10 @@ body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
 .account-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
 /* === Auth Dialog === */
+/* 未登入時隱藏整個 App，只留下對話框 */
+body.auth-locked > :not(dialog) { visibility: hidden; }
+body.auth-locked dialog[open] { visibility: visible; }
+body.auth-locked [data-close-auth] { display: none; }
 .auth-dialog { width: 360px; max-width: calc(100vw - 32px); }
 .auth-dialog-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
 .auth-tabs { display: flex; gap: 0; flex: 1; }
