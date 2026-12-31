@@ -567,7 +567,8 @@ button.pc-nav-item:not(:disabled):active { transform: scale(0.95) translateX(2px
     color: inherit; background: transparent; border: 1px solid rgba(255, 255, 255, 0.18);
 }
 .lang-option.selected { border-color: #f2c14e; background: rgba(242, 193, 78, 0.16); }
-.lang-dialog { width: min(92vw, 420px); }
+.lang-dialog { width: min(92vw, 420px); display: flex; flex-direction: column; }
+.lang-dialog .settings-scroll { max-height: 55vh; }
 .settings-lang { margin-bottom: 8px; }
 
 .simple-toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); z-index: 1300; padding: 12px 22px; border: 1px solid var(--accent-gold); border-radius: 12px; background: var(--card-bg); color: var(--text-main); font-size: 15px; box-shadow: 0 10px 30px #000a; transition: opacity .35s; pointer-events: none; }
