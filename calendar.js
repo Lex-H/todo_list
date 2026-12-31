@@ -45,7 +45,13 @@
 
     const hasDate = todo => Boolean(todo.due || todo.dtstart || todo.dtend);
 
-    window.StarwishDates = { bucketOf, hasDate };
+    // 本機時間的 YYYY-MM-DDTHH:mm
+    const localDateTime = date => `${key(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+    // 有指定幾點幾分（不是整天）
+    const isTimed = todo => (todo.dtstart || '').length > 10 && !todo.allDay;
+
+    window.StarwishDates = { bucketOf, hasDate, localDateTime, isTimed };
 
     // --- 翻譯（欄位順序同 i18n.js：en, ja, zh-CN, de, fr, es, ko, pt, ru, id, vi, it） ---
     window.I18N.extend({
@@ -195,7 +201,8 @@
             const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
             const base = newTodoBase();
             recordUndo();
-            todos.unshift({ id, summary: cleanText, ...base, due: date, categories: [...new Set([...base.categories, ...finalCategories])] });
+            const valarm = window.StarwishReminders?.defaultAlarms({ due: date }) || [];
+            todos.unshift({ id, summary: cleanText, ...base, due: date, valarm, categories: [...new Set([...base.categories, ...finalCategories])] });
             persistTodos();
             sfx.add();
             renderList();

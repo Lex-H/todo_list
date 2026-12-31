@@ -736,3 +736,8 @@ body.auth-locked [data-close-auth] { display: none; }
 .alarm-list li { padding: 10px 0; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
 .settings-reminders .fs-status-row { margin-top: 8px; }
 .settings-reminders { margin-bottom: 20px; }
+
+/* 自訂提醒時間 */
+.alarm-custom { display: flex; gap: 8px; margin-top: 8px; }
+.alarm-custom[hidden] { display: none; }
+.alarm-custom input { flex: 1; min-width: 0; }

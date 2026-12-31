@@ -295,6 +295,18 @@
             <div class="settings-section settings-reminders">
                 <div class="field-label" style="margin-top:0">提醒通知</div>
                 <label class="checkbox-label"><input type="checkbox" data-alarm-toggle> App 開著時響鈴鬧鐘</label>
+                <label class="field-label" for="default-lead">預設提醒時間</label>
+                <select id="default-lead" class="edit-field-select" data-default-lead>
+                    <option value="off">不要提醒</option>
+                    <option value="0">事件當下</option>
+                    <option value="15">15 分鐘前</option>
+                    <option value="30">30 分鐘前</option>
+                    <option value="60">1 小時前</option>
+                    <option value="120">2 小時前</option>
+                    <option value="180">3 小時前</option>
+                    <option value="1440">1 天前</option>
+                </select>
+                <p class="dialog-hint">只有日期的待辦會在前一天晚上 8:00 提醒。</p>
                 <div class="fs-status-row">
                     <span data-push-status></span>
                     <button type="button" class="secondary-button" data-push-toggle hidden></button>
@@ -484,7 +496,13 @@
                 <option value="-PT30M">30 分鐘前</option>
                 <option value="-PT60M">1 小時前</option>
                 <option value="-PT1440M">1 天前</option>
+                <option value="custom">自訂時間…</option>
             </select>
+            <div class="alarm-custom" data-alarm-custom hidden>
+                <input type="datetime-local" class="edit-field-input" data-alarm-custom-time aria-label="自訂提醒時間">
+                <button type="button" class="secondary-button" data-alarm-custom-add>加入</button>
+            </div>
+            <p class="dialog-hint" data-alarm-message role="status" hidden></p>
             <p class="dialog-hint">提醒需要「開始時間」或「截止日期」；只有日期時以上午 9:00 計算。</p>
         </div>
         <div class="dialog-actions">
