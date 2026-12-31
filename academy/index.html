@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#28527a">
+<title>浮空魔法學院</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage" aria-label="浮空魔法學院的主島"></div>
+<div id="loading"><b>浮空魔法學院</b><span>正在把島升上天空…</span></div>
+
+<header>
+    <h1>浮空魔法學院</h1>
+    <button id="book-open" type="button">怪事簿 <b id="count">0/9</b></button>
+    <button id="mute" type="button" aria-label="關閉音效" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg>
+    </button>
+</header>
+
+<p id="tip" role="status">點一棟建築施魔法，點草地讓星瞳走過去</p>
+
+<section id="sheet" aria-label="選擇魔法" inert>
+    <div class="head"><strong id="place"></strong><button id="sheet-close" type="button">離開</button></div>
+    <div id="spells"></div>
+</section>
+
+<section id="story" role="status"><b id="story-title"></b><p id="story-text"></p></section>
+
+<button id="meter" type="button" aria-label="速度與載入時間">量測中</button>
+
+<dialog id="book">
+    <h2>怪事簿</h2>
+    <p>三種魔法、三個地方，九件怪事。</p>
+    <div id="table"></div>
+    <button id="book-close" type="button">闔上</button>
+</dialog>
+
+<dialog id="detail">
+    <h2>這台裝置跑得怎樣</h2>
+    <dl id="numbers"></dl>
+    <button id="detail-close" type="button">關閉</button>
+</dialog>
+
+<script src="vendor/phaser-academy.min.js"></script>
+<script src="art.js"></script>
+<script src="academy.js"></script>
+</body>
+</html>
