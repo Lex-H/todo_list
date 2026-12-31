@@ -145,7 +145,7 @@
 
     // --- 播放狀態 ---
     let trackId = localStorage.getItem(TRACK_KEY);
-    if (!Object.prototype.hasOwnProperty.call(TRACKS, trackId)) trackId = 'off';
+    if (trackId !== 'off' && !Object.prototype.hasOwnProperty.call(TRACKS, trackId)) trackId = 'night';   // 沒選過的人預設播放星夜
     const savedVolume = localStorage.getItem(VOLUME_KEY);
     let volume = savedVolume !== null && Number(savedVolume) >= 0 && Number(savedVolume) <= 100 ? Number(savedVolume) : DEFAULT_VOLUME;
 
@@ -196,8 +196,8 @@
         if (!timer) timer = setInterval(tick, 500);
     }
 
-    // 已選曲目但尚未發聲（重新整理後）時，等第一次操作再開始
-    ['click', 'touchend', 'keydown'].forEach(type => document.addEventListener(type, () => {
+    // 開啟網頁後尚未發聲時，第一次任何操作就開始播放（瀏覽器不允許載入即播）
+    ['pointerdown', 'click', 'touchend', 'keydown'].forEach(type => document.addEventListener(type, () => {
         if (shouldPlay() && ctx?.state !== 'running') update(true);
     }, { capture: true, passive: true }));
     document.addEventListener('visibilitychange', () => update(false));
