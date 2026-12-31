@@ -455,6 +455,8 @@
 
     window.I18N = {
         add, LANGS, LANG_EN_NAMES, detectLang, getLang, setLang, applyI18n,
+        // 同 add，加完立即套用到畫面
+        extend(rows) { add(rows); applyI18n(); },
         isChosen: () => localStorage.getItem(CHOSEN) === '1',
         markChosen: () => localStorage.setItem(CHOSEN, '1'),
     };
