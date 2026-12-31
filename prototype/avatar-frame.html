@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星願頭像框試玩</title>
+<meta name="claude:search" content="手機待辦清單用的輕量動態頭像框原型，像簡易版 Live2D。可以按按鈕讓角色待機、微笑、大笑、擔心，調整大小與形狀，也能載入自己的分層 PNG 試看。">
+<style>
+  :root { --bg:#11121a; --card:#1e2030; --text:#f0f0f0; --muted:#a0a0a0; --gold:#dfb36b; --line:#555970; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:20px 16px 40px; background:var(--bg); color:var(--text); font:15px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif; }
+  main { max-width:420px; margin:0 auto; display:grid; gap:14px; }
+  h1 { font-size:18px; margin:0; color:var(--gold); }
+  p { margin:0; color:var(--muted); font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .row { display:flex; align-items:center; gap:12px; }
+  .stage { display:flex; justify-content:center; padding:18px 14px; }
+  .buttons { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button, .file { min-height:44px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; cursor:pointer; }
+  button[aria-pressed="true"] { border-color:var(--gold); color:var(--gold); }
+  .file { display:flex; align-items:center; justify-content:center; }
+  .file:focus-within { border-color:var(--gold); }
+  .file input { position:absolute; opacity:0; width:1px; height:1px; }
+  input[type=range] { flex:1; accent-color:var(--gold); }
+  code { font-size:12px; }
+  .avatar-frame { position:relative; flex:none; overflow:hidden; border-radius:50%; border:2px solid var(--gold); background:#2b2d45; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .avatar-frame.rounded { border-radius:22%; }
+  .avatar-frame canvas { display:block; width:100%; height:100%; }
+</style>
+</head>
+<body>
+<main>
+  <h1>星願頭像框（原型）</h1>
+
+  <div class="card row">
+    <div id="avatar"></div>
+    <div>
+      <strong>實際大小</strong>
+      <p id="status" role="status">待機中</p>
+      <p id="mode">假圖層預覽</p>
+    </div>
+  </div>
+
+  <div class="card stage"><div id="avatarBig"></div></div>
+
+  <div class="buttons">
+    <button data-state="idle" aria-pressed="true">待機</button>
+    <button data-state="happy" aria-pressed="false">完成任務</button>
+    <button data-state="laugh" aria-pressed="false">大笑</button>
+    <button data-state="worried" aria-pressed="false">逾期</button>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label for="size">大小</label>
+      <input id="size" type="range" min="64" max="96" value="80">
+      <span id="sizeOut">80px</span>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="shape" style="flex:1">改成圓角方形</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="file">載入我的 PNG 圖層<input id="files" type="file" accept="image/png" multiple></label>
+    <p style="margin-top:8px">用檔名對應：<code>base.png</code>（臉與後髮，不含眼睛嘴巴）、<code>hair_front.png</code>、<code>eye_open.png</code>、<code>eye_closed.png</code>、<code>mouth_idle.png</code>、<code>mouth_happy.png</code>、<code>mouth_angry.png</code>，可另加 <code>mouth_laugh.png</code>、<code>mouth_worried.png</code>。每張都是同樣大小的正方形透明圖。只放一張 <code>base.png</code> 也可以，就只有呼吸與彈跳。圖片只留在這台裝置，不會上傳。</p>
+  </div>
+
+  <p id="motionNote" hidden>你的裝置開了「減少動態效果」，所以呼吸和搖晃已停用，只保留眨眼和表情。</p>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+const LAYER_NAMES = ['base', 'hair_front', 'eye_open', 'eye_closed', 'mouth_idle', 'mouth_happy', 'mouth_angry', 'mouth_laugh', 'mouth_worried'];
+// 正式版把 PNG 放進一個資料夾，填入路徑（例如 'layers/'）即可；空字串代表不自動載入。
+const LAYER_PATH = '';
+const AUTO_IDLE_MS = { happy: 2000, laugh: 2000 };
+const FRAME_MS = 1000 / 30;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+const layers = {};
+function loadLayer(name, src) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => { layers[name] = img; resolve(true); };
+    img.onerror = () => resolve(false);
+    img.src = src;
+  });
+}
+
+// ---- 假圖層：座標系 100 x 100 ----
+function ellipse(c, x, y, rx, ry, fill) {
+  c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fillStyle = fill; c.fill();
+}
+function stroke(c, color, width, path) {
+  c.beginPath(); path(c); c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.stroke();
+}
+const HAIR = '#a8907f', SKIN = '#ffe3d3', LINE = '#6b4a46';
+
+const fake = {
+  base(c) {
+    ellipse(c, 50, 54, 35, 39, HAIR);                 // 後髮
+    ellipse(c, 50, 104, 31, 22, '#f5f0f7');           // 衣服
+    ellipse(c, 50, 54, 26, 28, SKIN);                 // 臉
+    ellipse(c, 33, 63, 5, 2.8, 'rgba(240,130,140,.45)');
+    ellipse(c, 67, 63, 5, 2.8, 'rgba(240,130,140,.45)');
+  },
+  hair_front(c) {
+    c.beginPath();
+    c.moveTo(20, 55);
+    c.bezierCurveTo(14, 8, 86, 8, 80, 55);
+    c.bezierCurveTo(76, 44, 72, 40, 69, 36);
+    c.quadraticCurveTo(66, 47, 57, 47);
+    c.quadraticCurveTo(60, 41, 56, 35);
+    c.quadraticCurveTo(50, 48, 36, 48);
+    c.quadraticCurveTo(41, 43, 39, 37);
+    c.quadraticCurveTo(27, 43, 20, 55);
+    c.fillStyle = HAIR; c.fill();
+    stroke(c, '#c4ae9d', 1.6, p => { p.moveTo(34, 26); p.quadraticCurveTo(45, 19, 60, 23); });
+    c.save(); c.translate(72, 28); c.rotate(.5);      // 蝴蝶結
+    ellipse(c, -5, 0, 5.5, 3.5, '#f2a7bd'); ellipse(c, 5, 0, 5.5, 3.5, '#f2a7bd'); ellipse(c, 0, 0, 2.4, 2.4, '#d97a99');
+    c.restore();
+  },
+  eye_open(c, state) {
+    for (const x of [39, 61]) {
+      ellipse(c, x, 55, 4.6, 5.8, '#7a3f62');
+      ellipse(c, x, 56.5, 3, 3.6, '#d9789f');
+      ellipse(c, x - 1.4, 52.8, 1.7, 1.7, '#fff');
+    }
+    if (state === 'worried') {
+      stroke(c, LINE, 1.4, p => { p.moveTo(33, 47); p.lineTo(43, 44); p.moveTo(67, 47); p.lineTo(57, 44); });
+    }
+  },
+  eye_closed(c, state) {
+    const up = state === 'happy' || state === 'laugh';   // 笑眼 ^ ^
+    stroke(c, LINE, 2, p => {
+      for (const x of [39, 61]) { p.moveTo(x - 5, up ? 57 : 55); p.quadraticCurveTo(x, up ? 50 : 59, x + 5, up ? 57 : 55); }
+    });
+  },
+  mouth_idle(c) { stroke(c, LINE, 1.6, p => { p.moveTo(46, 68); p.quadraticCurveTo(50, 71, 54, 68); }); },
+  mouth_happy(c) { stroke(c, LINE, 2, p => { p.moveTo(43, 67); p.quadraticCurveTo(50, 75, 57, 67); }); },
+  mouth_laugh(c) {
+    c.beginPath(); c.moveTo(42, 66); c.quadraticCurveTo(50, 82, 58, 66); c.closePath();
+    c.fillStyle = '#a8434f'; c.fill();
+    ellipse(c, 50, 72, 3.6, 2, '#f08f98');
+  },
+  mouth_worried(c) { stroke(c, LINE, 1.8, p => { p.moveTo(44, 71); p.quadraticCurveTo(47, 66, 50, 69); p.quadraticCurveTo(53, 72, 56, 68); }); },
+};
+
+// ---- 頭像框 ----
+class StarAvatar {
+  constructor(host, size) {
+    this.el = document.createElement('div');
+    this.el.className = 'avatar-frame';
+    this.el.setAttribute('role', 'img');
+    this.canvas = document.createElement('canvas');
+    this.el.appendChild(this.canvas);
+    host.appendChild(this.el);
+    this.ctx = this.canvas.getContext('2d');
+    this.state = 'idle';
+    this.time = 0;          // 只在可見時前進，回到分頁不會跳格
+    this.stateAt = 0;
+    this.blinkAt = this.nextBlink();
+    this.last = null;
+    this.raf = 0;
+    this.visible = true;
+    this.frames = 0;
+    this.tick = this.tick.bind(this);
+    this.setSize(size);
+    document.addEventListener('visibilitychange', () => this.sync());
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(es => { this.visible = es[es.length - 1].isIntersecting; this.sync(); }).observe(this.el);
+    }
+    this.sync();
+  }
+
+  setSize(size) {
+    this.size = size;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.el.style.width = this.el.style.height = size + 'px';
+    // 扣掉 2px 外框
+    this.canvas.width = this.canvas.height = Math.round((size - 4) * dpr);
+    this.draw();
+  }
+
+  setState(state) {
+    if (!['idle', 'happy', 'laugh', 'worried'].includes(state)) return;
+    this.state = state;
+    this.stateAt = this.time;
+    this.el.setAttribute('aria-label', 'AI 夥伴：' + { idle: '待機', happy: '開心', laugh: '大笑', worried: '擔心' }[state]);
+    this.draw();
+    this.onstate?.(state);
+  }
+
+  nextBlink() { return this.time + 3000 + Math.random() * 2000; }
+
+  sync() {
+    const run = !document.hidden && this.visible;
+    if (run && !this.raf) { this.last = null; this.raf = requestAnimationFrame(this.tick); }
+    else if (!run && this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+  }
+
+  tick(now) {
+    this.raf = requestAnimationFrame(this.tick);
+    if (this.last !== null && now - this.last < FRAME_MS - 2) return;   // 約 30fps，省電
+    if (this.last !== null) this.time += Math.min(now - this.last, 100);
+    this.last = now;
+    const hold = AUTO_IDLE_MS[this.state];
+    if (hold && this.time - this.stateAt >= hold) this.setState('idle');
+    if (this.time >= this.blinkAt + 120) this.blinkAt = this.nextBlink();
+    this.draw();
+  }
+
+  // 回傳這次要畫哪一層；沒有 base.png 時整組用假圖層
+  layer(c, names, state) {
+    if (!layers.base) { fake[names[0]](c, state); return; }
+    const found = names.find(n => layers[n]);
+    if (found) c.drawImage(layers[found], 0, 0, 100, 100);
+  }
+
+  draw() {
+    const c = this.ctx;
+    if (!c) return;
+    const k = this.canvas.width / 100;
+    const t = this.time / 1000;
+    const state = this.state;
+    const still = reduceMotion.matches;
+
+    const breath = phase => still ? 0 : Math.sin(t * Math.PI * 2 / 3.6 - phase);
+    let y = breath(0) * 1.2;
+    const scale = 1.04 + breath(0) * 0.008;
+    let lean = 0;
+    if (!still) {
+      const since = (this.time - this.stateAt) / 1000;
+      if (state === 'laugh') y -= Math.abs(Math.sin(since * Math.PI * 4)) * 3.5;
+      if (state === 'happy') y -= Math.abs(Math.sin(Math.min(since, .5) * Math.PI * 2)) * 4;
+      if (state === 'worried') { y += 1.5; lean = Math.sin(t * 2.2) * 0.02; }
+    }
+
+    c.setTransform(k, 0, 0, k, 0, 0);
+    const bg = c.createLinearGradient(0, 0, 0, 100);
+    const [top, bottom] = { idle: ['#3b4272', '#1f2140'], happy: ['#7a5a86', '#3a2c55'], laugh: ['#8a6a4a', '#4a2f4a'], worried: ['#2f4258', '#1a2233'] }[state];
+    bg.addColorStop(0, top); bg.addColorStop(1, bottom);
+    c.fillStyle = bg; c.fillRect(0, 0, 100, 100);
+
+    c.save();                                  // 身體：以底部中心呼吸
+    c.translate(50, 100 + y); c.scale(scale, scale); c.rotate(lean); c.translate(-50, -100);
+    this.layer(c, ['base'], state);
+    const mouth = { idle: ['mouth_idle'], happy: ['mouth_happy', 'mouth_idle'], laugh: ['mouth_laugh', 'mouth_happy', 'mouth_idle'], worried: ['mouth_worried', 'mouth_angry', 'mouth_idle'] }[state];
+    this.layer(c, mouth, state);
+    const blinking = this.time >= this.blinkAt && this.time < this.blinkAt + 120;
+    const closed = blinking || state === 'laugh' || (state === 'happy' && this.time - this.stateAt > 150);
+    this.layer(c, closed ? ['eye_closed', 'eye_open'] : ['eye_open'], state);
+
+    c.save();                                  // 前髮：比身體慢一點、左右輕晃
+    const swing = still ? 0 : Math.sin(t * Math.PI * 2 / 4.2 - 0.9);
+    c.translate(50 + swing * 0.5, 15 + (breath(0.7) - breath(0)) * 1.1);
+    c.rotate(swing * 0.022);
+    c.translate(-50, -15);
+    this.layer(c, ['hair_front'], state);
+    c.restore();
+    c.restore();
+
+    this.effects(c, state, t);
+  }
+
+  // 表情特效畫在最上層，換成正式圖也看得到
+  effects(c, state, t) {
+    if (state === 'happy' || state === 'laugh') {
+      [[17, 30, 0], [83, 42, 2], [78, 17, 4]].forEach(([x, y, p]) => {
+        const r = 3 + Math.sin(t * 8 + p) * 1.8;
+        c.beginPath();
+        c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r);
+        c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r);
+        c.fillStyle = '#ffe08a'; c.fill();
+      });
+    }
+    if (state === 'worried') {
+      const fall = (t % 1.4) / 1.4 * 5;
+      c.beginPath(); c.moveTo(79, 34 + fall);
+      c.bezierCurveTo(86, 43 + fall, 84, 49 + fall, 79, 49 + fall);
+      c.bezierCurveTo(74, 49 + fall, 72, 43 + fall, 79, 34 + fall);
+      c.fillStyle = '#8fd0ff'; c.fill();
+    }
+  }
+}
+
+// ---- 試玩頁 ----
+const $ = id => document.getElementById(id);
+const small = new StarAvatar($('avatar'), 80);
+const big = new StarAvatar($('avatarBig'), 240);
+const all = [small, big];
+window.setState = state => all.forEach(a => a.setState(state));
+window.starAvatars = all;
+
+small.onstate = state => {
+  $('status').textContent = { idle: '待機中', happy: '完成任務！', laugh: '哈哈哈！', worried: '有任務逾期了…' }[state];
+  document.querySelectorAll('[data-state]').forEach(b => b.setAttribute('aria-pressed', b.dataset.state === state));
+};
+document.querySelectorAll('[data-state]').forEach(b => b.addEventListener('click', () => setState(b.dataset.state)));
+$('size').addEventListener('input', e => { small.setSize(+e.target.value); $('sizeOut').textContent = e.target.value + 'px'; });
+$('shape').addEventListener('click', e => {
+  all.forEach(a => a.el.classList.toggle('rounded'));
+  e.target.textContent = small.el.classList.contains('rounded') ? '改成圓形' : '改成圓角方形';
+});
+
+function showMode() {
+  const have = LAYER_NAMES.filter(n => layers[n]);
+  $('mode').textContent = layers.base ? `使用你的圖層：${have.length} 張` : have.length ? '缺少 base.png，先用假圖層' : '假圖層預覽';
+  all.forEach(a => a.draw());
+}
+$('files').addEventListener('change', async e => {
+  for (const file of e.target.files) {
+    const name = file.name.toLowerCase().replace(/\.png$/, '');
+    if (!LAYER_NAMES.includes(name)) continue;
+    const url = URL.createObjectURL(file);
+    await loadLayer(name, url);
+    URL.revokeObjectURL(url);
+  }
+  showMode();
+});
+if (LAYER_PATH) Promise.all(LAYER_NAMES.map(n => loadLayer(n, LAYER_PATH + n + '.png'))).then(showMode);
+
+$('motionNote').hidden = !reduceMotion.matches;
+showMode();
+})();
+</script>
+</body>
+</html>
