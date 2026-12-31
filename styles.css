@@ -46,7 +46,8 @@ h1 { font-size: 28px; line-height: 1.2; }
     border-right: 1px solid var(--border-color);
     background: var(--sidebar-bg);
 }
-.pc-nav-menu { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.pc-nav-menu { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
+.pc-nav-menu > * { flex: 0 0 auto; }
 .pc-nav-item { min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
 button.pc-nav-item { cursor: pointer; }
 button.pc-nav-item:disabled { opacity: .35; cursor: default; }

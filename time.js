@@ -178,7 +178,7 @@
         const now = iso(Date.now());
         const entry = { id: newId(), created: now, todoId, category: categoryId, start: now, end: null, pausedAt: null, pausedMs: 0, note: '' };
         saveAll([...running.map(stopped), entry]);
-        sound('add');
+        sound('timerStart');
     }
 
     function togglePause() {
@@ -186,14 +186,14 @@
         if (!e) return;
         if (e.pausedAt) save({ id: e.id, pausedAt: null, pausedMs: e.pausedMs + Math.max(0, Date.now() - Date.parse(e.pausedAt)) });
         else save({ id: e.id, pausedAt: iso(Date.now()) });
-        sound('nav');
+        sound(e.pausedAt ? 'timerStart' : 'timerPause');
     }
 
     function stop() {
         const e = active();
         if (!e) return;
         saveAll(entries.filter(item => !item.end).map(stopped));
-        sound('complete');
+        sound('timerStop');
         const todo = todoOf(e.todoId);
         if (todo && !todo.completed) askCompleted(todo);
     }
@@ -204,7 +204,7 @@
                 button('secondary-button', tx('還沒'), () => dialog.close()),
                 button('primary-button', tx('完成了'), () => {
                     dialog.close();
-                    if (!todoOf(todo.id)?.completed) { toggleTodo(todo.id); sound('complete'); }
+                    if (!todoOf(todo.id)?.completed) { sound('complete'); toggleTodo(todo.id); }
                 })));
     }
 

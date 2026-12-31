@@ -254,8 +254,9 @@
 
     function toggleGoal(goal) {
         const done = goal.status !== 'done';
-        done ? sfx.complete() : sfx.uncheck();
+        if (!done) sfx.uncheck();
         persist(data().save('goals', { id: goal.id, status: done ? 'done' : 'active', completedAt: done ? new Date().toISOString() : null }));
+        if (done) window.StarwishGame.goalDone(goal, todosOf(plansOf(goal.id)));
     }
 
     // 刪除前詢問底下的待辦要保留還是一起刪

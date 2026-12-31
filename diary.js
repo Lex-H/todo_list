@@ -191,7 +191,10 @@ Time log:\n${JSON.stringify(source.spent)}`;
             const found = Array.isArray(data.ideas) ? data.ideas.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
             ideas.set(date, [...new Set(found)].filter(text => !todos.some(todo => todo.summary === text)).slice(0, 6));
             status = before.trim() ? t('已整理完成，整理前的版本有保留。') : t('日記已儲存');
-            if (!auto) sound('complete');
+            // 等畫面更新成新內容後再播；內容提到傷害自己時不播
+            if (!auto && !DISTRESS.test(content)) setTimeout(() => {
+                if (open && day === date) window.StarwishFx?.writeDiary(textarea, content, MOODS.find(m => m[0] === entries.get(date)?.mood)?.[1]);
+            });
             return true;
         } catch (error) {
             console.warn('[diary]', error);
