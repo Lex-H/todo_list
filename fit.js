@@ -29,7 +29,6 @@
 
     function turn(flow, amount) {
         show(flow, (pages.get(keyOf(flow)) || 0) + amount);
-        window.sfx?.nav?.();
     }
 
     function setup(flow) {
