@@ -1,0 +1,38 @@
+#!/bin/sh
+# pre-push hook：阻止本機專用檔案被推送到遠端
+#
+# 啟用方式（只需執行一次）：
+#   git config core.hooksPath .githooks
+#
+# 受保護的檔案清單：
+PROTECTED_FILES="CLAUDE.md GEMINI.md AGENTS.md PROJECT_GUIDE.md .cursor/rules/main.mdc"
+
+# 取得即將 push 的 commit 範圍
+while read local_ref local_sha remote_ref remote_sha; do
+    if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+        # 新分支：檢查所有 commit
+        RANGE="$local_sha"
+        CHANGED=$(git diff-tree --no-commit-id -r --name-only "$RANGE" 2>/dev/null)
+    else
+        RANGE="$remote_sha..$local_sha"
+        CHANGED=$(git log --name-only --pretty=format: "$RANGE" 2>/dev/null)
+    fi
+
+    for FILE in $PROTECTED_FILES; do
+        if echo "$CHANGED" | grep -qF "$FILE"; then
+            echo ""
+            echo "⚠️  本機專用檔案禁止推送到遠端"
+            echo "   偵測到受保護的檔案：$FILE"
+            echo ""
+            echo "   這些檔案只能在本機 commit，不能推到 GitHub："
+            echo "   CLAUDE.md / GEMINI.md / AGENTS.md / PROJECT_GUIDE.md / .cursor/"
+            echo ""
+            echo "   如果你確定要推，請暫時移除此 hook："
+            echo "   git config core.hooksPath .git/hooks"
+            echo ""
+            exit 1
+        fi
+    done
+done
+
+exit 0

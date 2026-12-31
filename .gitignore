@@ -6,6 +6,16 @@
 * 真的機密的，移出這個資料夾，在開發日誌裡寫清楚東西在哪
 
 
+# --- AI 指示與本地規範（不推遠端）---
+# 以下檔案只在本機 git commit（用 git add -f），絕對不推 GitHub。
+# pre-push hook（.githooks/pre-push）為第二道防線。
+# 新增同類型檔案時，必須加進此區塊。
+CLAUDE.md
+GEMINI.md
+AGENTS.md
+PROJECT_GUIDE.md
+.cursor/
+
 # --- 本地個人資料（不推遠端）---
 Ideas：將我的日常系統融入星願清單.md
 代辦事項系統範例/

@@ -567,8 +567,20 @@ button.pc-nav-item:not(:disabled):active { transform: scale(0.95) translateX(2px
     color: inherit; background: transparent; border: 1px solid rgba(255, 255, 255, 0.18);
 }
 .lang-option.selected { border-color: #f2c14e; background: rgba(242, 193, 78, 0.16); }
-.lang-dialog { width: min(92vw, 420px); }
+.lang-dialog { width: min(92vw, 420px); display: flex; flex-direction: column; }
+.lang-dialog .settings-scroll { max-height: 55vh; }
 .settings-lang { margin-bottom: 8px; }
+.lang-select-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; appearance: none; font: inherit; text-align: start; cursor: pointer; }
+.lang-select-btn::after { content: '▾'; color: var(--text-muted); }
+.lang-select-btn[aria-expanded="true"]::after { content: '▴'; }
+.lang-select-list {
+    position: relative; margin-top: 6px; padding: 4px;
+    max-height: min(40vh, 280px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg);
+}
+.lang-select-option { display: block; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text-main); font: inherit; text-align: start; cursor: pointer; }
+.lang-select-option:hover, .lang-select-option:focus-visible { background: var(--hover-bg); }
+.lang-select-option[aria-selected="true"] { color: var(--accent-gold); font-weight: 600; }
 
 .simple-toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); z-index: 1300; padding: 12px 22px; border: 1px solid var(--accent-gold); border-radius: 12px; background: var(--card-bg); color: var(--text-main); font-size: 15px; box-shadow: 0 10px 30px #000a; transition: opacity .35s; pointer-events: none; }
 .simple-toast-hide { opacity: 0; }

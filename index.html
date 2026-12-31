@@ -230,7 +230,8 @@
             </div>
             <div class="settings-section settings-lang" data-no-i18n>
                 <label class="field-label" for="lang-select" style="margin-top:0" data-lang-label>語言 / Language</label>
-                <select id="lang-select" class="edit-field-select"></select>
+                <button type="button" id="lang-select" class="edit-field-select lang-select-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-select-list"></button>
+                <div id="lang-select-list" class="lang-select-list" role="listbox" aria-label="Language" hidden></div>
             </div>
             <div class="settings-section">
                 <div class="field-label" style="margin-top:0">切換 AI 角色</div>
