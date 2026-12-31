@@ -248,7 +248,12 @@ class Chat extends ChangeNotifier {
       final command = await _gemini.ask(wav, messages, _store.todos);
       if (_store.owner != owner) return; // 等待期間換了帳號
       _addMessage(command.transcript, fromUser: true);
-      final reply = applyVoiceCommand(command, _store, _i18n);
+      final reply = applyVoiceCommand(
+        command,
+        _store,
+        _i18n,
+        defaultReminder: _gemini.defaultReminder,
+      );
       _lastReply = reply;
       _addMessage(reply, fromUser: false);
       if (generation == _generation) {

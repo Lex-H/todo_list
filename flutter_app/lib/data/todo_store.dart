@@ -258,8 +258,12 @@ class TodoStore extends ChangeNotifier {
   }
 
   /// 新增到最上面，回傳 id
-  String add(String summary, {List<String> categories = const []}) {
-    final todo = _newTodo(summary, categories: categories);
+  String add(
+    String summary, {
+    List<String> categories = const [],
+    Map<String, dynamic> fields = const {},
+  }) {
+    final todo = {..._newTodo(summary, categories: categories), ...fields};
     _commit([todo, ...todos]);
     return todo.id;
   }

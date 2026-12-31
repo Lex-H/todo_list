@@ -77,6 +77,15 @@ class Settings extends ChangeNotifier {
 
   // === 管理員模式 ===
 
+  /// 新的待辦有時間時，預設幾分鐘前提醒；null 為不要提醒
+  int? get defaultReminder {
+    final minutes = _prefs.getInt(_defaultReminderKey) ?? 60;
+    return minutes < 0 ? null : minutes;
+  }
+
+  set defaultReminder(int? minutes) => _set(_defaultReminderKey, minutes ?? -1);
+  static const _defaultReminderKey = 'sw_default_reminder';
+
   bool get admin => _prefs.getBool('sw_admin_unlocked') ?? false;
   bool get aiUnlimited => _prefs.getBool('sw_ai_unlimited') ?? false;
   set aiUnlimited(bool value) => _set('sw_ai_unlimited', value);

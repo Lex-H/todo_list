@@ -92,6 +92,26 @@ class _EditSheetState extends State<_EditSheet> {
     super.dispose();
   }
 
+  Todo get _times => {'dtstart': _start, 'due': _due, 'allDay': _allDay};
+
+  /// 原本沒有時間的待辦，設定時間後自動加上預設提醒；使用者自己改過提醒就不再動
+  late bool _autoReminder =
+      _alarms.isEmpty && reminderBase(widget.todo) == null;
+
+  void _changeTime(VoidCallback change) => setState(() {
+    final auto = _autoReminder;
+    change();
+    if (!auto) return;
+    _alarms.clear();
+    final trigger = defaultTrigger(_times, app.settings.defaultReminder);
+    if (trigger != null) _alarms[trigger] = false;
+  });
+
+  void _editReminders(VoidCallback change) => setState(() {
+    _autoReminder = false;
+    change();
+  });
+
   Future<DateTime?> _askDate(DateTime? current) => showDatePicker(
     context: context,
     initialDate: current ?? DateTime.now(),
@@ -101,7 +121,8 @@ class _EditSheetState extends State<_EditSheet> {
 
   Future<void> _pickDue() async {
     final date = await _askDate(parseTodoTime(_due));
-    if (date != null && mounted) setState(() => _due = localDate(date));
+    if (date == null || !mounted) return;
+    _changeTime(() => _due = localDate(date));
   }
 
   Future<void> _pickTime(String? current, ValueChanged<String> onPicked) async {
@@ -113,11 +134,9 @@ class _EditSheetState extends State<_EditSheet> {
       initialTime: TimeOfDay.fromDateTime(initial ?? DateTime.now()),
     );
     if (time == null || !mounted) return;
-    setState(
-      () => onPicked(
-        localDateTime(
-          DateTime(date.year, date.month, date.day, time.hour, time.minute),
-        ),
+    onPicked(
+      localDateTime(
+        DateTime(date.year, date.month, date.day, time.hour, time.minute),
       ),
     );
   }
@@ -180,11 +199,7 @@ class _EditSheetState extends State<_EditSheet> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final style = TextStyle(fontSize: 16, color: p.text);
-    final base = reminderBase({
-      'dtstart': _start,
-      'due': _due,
-      'allDay': _allDay,
-    });
+    final base = reminderBase(_times);
     return SheetFrame(
       title: Text(t('完整編輯')),
       actions: [
@@ -246,10 +261,10 @@ class _EditSheetState extends State<_EditSheet> {
         _DateField(
           value: _due ?? '',
           onTap: _pickDue,
-          onClear: () => setState(() => _due = null),
+          onClear: () => _changeTime(() => _due = null),
         ),
         FieldLabel(t('優先度')),
-        _Dropdown<num?>(
+        Dropdown<num?>(
           value: _priority,
           items: {
             null: t('無'),
@@ -264,19 +279,23 @@ class _EditSheetState extends State<_EditSheet> {
         FieldLabel(t('開始時間')),
         _DateField(
           value: formatTodoTime(_start),
-          onTap: () => _pickTime(_start, (value) => _start = value),
-          onClear: () => setState(() => _start = null),
+          onTap: () =>
+              _pickTime(_start, (value) => _changeTime(() => _start = value)),
+          onClear: () => _changeTime(() => _start = null),
         ),
         FieldLabel(t('結束時間')),
         _DateField(
           value: formatTodoTime(_end),
-          onTap: () => _pickTime(_end ?? _start, (value) => _end = value),
+          onTap: () => _pickTime(
+            _end ?? _start,
+            (value) => setState(() => _end = value),
+          ),
           onClear: () => setState(() => _end = null),
         ),
         _CheckRow(
           t('全天事件'),
           value: _allDay,
-          onChanged: (value) => setState(() => _allDay = value),
+          onChanged: (value) => _changeTime(() => _allDay = value),
         ),
         FieldLabel(t('地點'), top: 8),
         TextField(
@@ -290,7 +309,7 @@ class _EditSheetState extends State<_EditSheet> {
           onChanged: (value) => setState(() => _free = value),
         ),
         FieldLabel(t('隱私'), top: 8),
-        _Dropdown<String>(
+        Dropdown<String>(
           value: _visibility,
           items: {
             for (final entry in visibilityLabels.entries)
@@ -307,25 +326,27 @@ class _EditSheetState extends State<_EditSheet> {
             ReminderRow(
               label: alarmLabel(trigger, base),
               isAlarm: isAlarm,
-              onChanged: (value) => setState(() => _alarms[trigger] = value),
-              onDelete: () => setState(() => _alarms.remove(trigger)),
+              onChanged: (value) =>
+                  _editReminders(() => _alarms[trigger] = value),
+              onDelete: () => _editReminders(() => _alarms.remove(trigger)),
             ),
         if (_alarms.isNotEmpty && base == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Hint(t('先設定開始時間或截止日，提醒才會生效。')),
           ),
-        _Dropdown<String?>(
-          value: null,
-          items: {
-            null: t('+ 新增提醒'),
-            for (final trigger in alarmLabels.keys)
-              if (!_alarms.containsKey(trigger)) trigger: alarmLabel(trigger),
-          },
-          onChanged: (value) {
-            if (value != null) setState(() => _alarms[value] = false);
-          },
-        ),
+        if (_alarms.length < maxReminders)
+          Dropdown<String?>(
+            value: null,
+            items: {
+              null: t('+ 新增提醒'),
+              for (final trigger in alarmLabels.keys)
+                if (!_alarms.containsKey(trigger)) trigger: alarmLabel(trigger),
+            },
+            onChanged: (value) {
+              if (value != null) _editReminders(() => _alarms[value] = false);
+            },
+          ),
       ],
     );
   }
@@ -374,8 +395,10 @@ class _DateField extends StatelessWidget {
   }
 }
 
-class _Dropdown<T> extends StatelessWidget {
-  const _Dropdown({
+/// 下拉選單
+class Dropdown<T> extends StatelessWidget {
+  const Dropdown({
+    super.key,
     required this.value,
     required this.items,
     required this.onChanged,

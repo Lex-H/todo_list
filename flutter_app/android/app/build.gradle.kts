@@ -14,7 +14,7 @@ plugins {
 
 android {
     namespace = "com.lexh.starwish"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

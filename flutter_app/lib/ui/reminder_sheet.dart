@@ -6,7 +6,7 @@ import '../core/util.dart';
 import '../data/schema.dart';
 import '../services/reminders.dart';
 import '../services/sound.dart';
-import 'pickers.dart';
+import 'edit_sheet.dart' show Dropdown;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -142,6 +142,10 @@ class _ReminderSheetState extends State<_ReminderSheet> {
     );
   }
 
+  bool get _full =>
+      (app.store.find(widget.todo.id)?['valarm'] as List? ?? const []).length >=
+      maxReminders;
+
   void _save() {
     final todo = app.store.find(widget.todo.id);
     if (todo != null) {
@@ -166,6 +170,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final past = !_time.isAfter(DateTime.now());
+    final full = _full;
     Widget big(String label, String value, VoidCallback onTap) => Expanded(
       child: InkWell(
         onTap: onTap,
@@ -200,7 +205,10 @@ class _ReminderSheetState extends State<_ReminderSheet> {
       title: Text(t('設定提醒')),
       actions: [
         SecondaryButton(t('取消'), onPressed: () => Navigator.pop(context)),
-        FilledButton(onPressed: past ? null : _save, child: Text(t('加入'))),
+        FilledButton(
+          onPressed: past || full ? null : _save,
+          child: Text(t('加入')),
+        ),
       ],
       children: [
         Text(
@@ -227,7 +235,13 @@ class _ReminderSheetState extends State<_ReminderSheet> {
           onChanged: (value) => setState(() => _isAlarm = value),
         ),
         const SizedBox(height: 10),
-        Hint(past ? t('這個時間已經過了。') : t('通知：跳出一次。鬧鐘：播放音樂，直到你按停止。')),
+        Hint(
+          full
+              ? t('一筆待辦最多 5 個提醒。')
+              : past
+              ? t('這個時間已經過了。')
+              : t('通知：跳出一次。鬧鐘：播放音樂，直到你按停止。'),
+        ),
       ],
     );
   }
@@ -262,18 +276,34 @@ class _ReminderSettingsState extends State<_ReminderSettings> {
         ),
       ],
       children: [
-        FieldLabel(t('鬧鐘鈴聲'), top: 4),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final entry in ringtones.entries)
-              ChoiceTile(
-                t(entry.value),
-                selected: app.reminders.ringtone == entry.key,
-                onTap: () => app.reminders.ringtone = entry.key,
-              ),
-          ],
+        FieldLabel(t('待辦有時間時，預設提醒'), top: 4),
+        ListenableBuilder(
+          listenable: app.settings,
+          builder: (context, _) => Dropdown<int?>(
+            value: app.settings.defaultReminder,
+            items: {
+              null: t('不要提醒'),
+              0: t('事件當下'),
+              15: t('15 分鐘前'),
+              30: t('30 分鐘前'),
+              for (final hours in const [1, 2, 3, 6, 12])
+                hours * 60: hours == 1
+                    ? t('1 小時前')
+                    : t('{n} 小時前', {'n': hours}),
+              1440: t('1 天前'),
+            },
+            onChanged: (value) => app.settings.defaultReminder = value,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Hint(t('只有日期、沒有時間的待辦，前一天晚上 8 點提醒。')),
+        FieldLabel(t('鬧鐘鈴聲')),
+        Dropdown<String>(
+          value: app.reminders.ringtone,
+          items: {
+            for (final entry in ringtones.entries) entry.key: t(entry.value),
+          },
+          onChanged: (value) => app.reminders.ringtone = value,
         ),
         const SizedBox(height: 14),
         Hint(

@@ -8,6 +8,7 @@ import 'package:starwish/core/util.dart';
 import 'package:starwish/data/schema.dart';
 import 'package:starwish/data/transfer.dart';
 import 'package:starwish/main.dart';
+import 'package:starwish/services/gemini.dart';
 import 'package:starwish/services/reminders.dart';
 import 'package:starwish/services/reminders_windows.dart';
 
@@ -175,6 +176,73 @@ void main() {
       alarm('-PT0M', 'AUDIO'),
       alarm('-PT15M'),
     ]);
+  });
+
+  test('預設提醒', () {
+    final far = DateTime.now().add(const Duration(days: 3));
+    final timed = {'dtstart': localDateTime(far)};
+    expect(defaultTrigger(timed, 60), '-PT60M');
+    expect(defaultTrigger(timed, null), isNull);
+    final soon = DateTime.now().add(const Duration(minutes: 30));
+    expect(defaultTrigger({'dtstart': localDateTime(soon)}, 60), '-PT0M');
+    expect(defaultTrigger({'dtstart': '2020-01-01T09:00'}, 60), isNull);
+    final dateOnly = Schema.migrate({
+      'id': 1,
+      'summary': 'x',
+      'due': '2030-05-02',
+      'valarm': [
+        alarm(defaultTrigger({'due': '2030-05-02'}, 60)!),
+      ],
+    });
+    expect(
+      remindersOf([dateOnly], DateTime(2000)).single.at,
+      DateTime(2030, 5, 1, 20),
+    );
+  });
+
+  test('語音新增帶日期時間和預設提醒，也能改時間', () async {
+    final state = await createApp();
+    addTearDown(state.dispose);
+    state.store.deleteAll();
+    String run(Map<String, dynamic> action, {int? minutes = 60}) =>
+        applyVoiceCommand(
+          (transcript: '', actions: [action], answer: ''),
+          state.store,
+          state.i18n,
+          defaultReminder: minutes,
+        );
+    final reply = run({
+      'type': 'add',
+      'text': '開會',
+      'date': '2030-05-02',
+      'time': '15:00',
+    });
+    expect(reply, '已新增「開會 · 2030-05-02 15:00」。');
+    final item = state.store.todos.first;
+    expect(item['dtstart'], '2030-05-02T15:00');
+    expect(item['valarm'], [alarm('-PT60M')]);
+
+    run({
+      'type': 'update',
+      'target_id': item.id,
+      'date': '2030-05-03',
+      'time': '16:00',
+    });
+    expect(state.store.todos.first['dtstart'], '2030-05-03T16:00');
+    expect(state.store.todos.first.summary, '開會');
+    expect(state.store.todos.first['valarm'], [alarm('-PT60M')]);
+
+    run({'type': 'add', 'text': '繳費', 'date': '2030-05-02'});
+    expect(state.store.todos.first['due'], '2030-05-02');
+    expect(state.store.todos.first['valarm'], [alarm('-PT780M')]);
+    run({
+      'type': 'add',
+      'text': '亂填',
+      'date': '2030-02-30',
+      'time': '25:00',
+    }, minutes: null);
+    expect(state.store.todos.first['due'], isNull);
+    expect(state.store.todos.first['valarm'], isEmpty);
   });
 
   test('Windows 排程工作的內容', () {

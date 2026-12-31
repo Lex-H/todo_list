@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/schema.dart';
 import '../data/todo_store.dart';
+import '../services/reminders.dart';
 import '../services/sound.dart';
 import 'edit_sheet.dart';
 import 'reminder_sheet.dart';
@@ -623,6 +625,9 @@ class _TodoRow extends StatelessWidget {
   final ValueChanged<Offset>? onDragMove;
   final VoidCallback? onDragEnd;
 
+  Reminder? get _nextReminder =>
+      remindersOf([todo], DateTime.now()).firstOrNull;
+
   String? get _time {
     final start = todo['dtstart'];
     return todo['gcalEventId'] != null &&
@@ -688,17 +693,47 @@ class _TodoRow extends StatelessWidget {
                         constraints: const BoxConstraints(minHeight: 62),
                         alignment: Alignment.centerLeft,
                         padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
-                        child: Text(
-                          todo.summary,
-                          style: TextStyle(
-                            fontSize: 16,
-                            height: 1.45,
-                            color: todo.completed ? p.muted : p.text,
-                            decoration: todo.completed
-                                ? TextDecoration.lineThrough
-                                : null,
-                            decorationColor: p.muted,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              todo.summary,
+                              style: TextStyle(
+                                fontSize: 16,
+                                height: 1.45,
+                                color: todo.completed ? p.muted : p.text,
+                                decoration: todo.completed
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                                decorationColor: p.muted,
+                              ),
+                            ),
+                            if (_nextReminder case final next?)
+                              Row(
+                                spacing: 4,
+                                children: [
+                                  Icon(
+                                    next.isAlarm
+                                        ? Icons.alarm
+                                        : Icons.notifications_none,
+                                    size: 14,
+                                    color: p.accent,
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      DateFormat.MMMd(app.i18n.intlLocale)
+                                          .add_Hm()
+                                          .format(next.at),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: p.muted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
                         ),
                       ),
                     ),

@@ -77,6 +77,24 @@ DateTime? reminderBase(Todo todo) {
       : DateTime.tryParse('${day.substring(0, 10)}T09:00');
 }
 
+/// 一筆待辦最多幾個提醒
+const maxReminders = 5;
+
+/// 待辦剛有時間時自動加上的提醒，規則和網頁版相同。[minutes] 是設定裡的「預設提醒」，null 為不要提醒。
+/// 只有日期的待辦在前一天晚上八點提醒。有時間但已來不及提前的，改成準時提醒。
+String? defaultTrigger(Todo todo, int? minutes) {
+  final base = reminderBase(todo);
+  if (base == null || minutes == null) return null;
+  final now = DateTime.now();
+  final hasTime =
+      (todo['dtstart'] as String? ?? '').length > 10 && todo['allDay'] != true;
+  final before = hasTime ? minutes : 13 * 60; // 早上九點往前 13 小時
+  if (base.subtract(Duration(minutes: before)).isAfter(now)) {
+    return '-PT${before}M';
+  }
+  return hasTime && base.isAfter(now) ? '-PT0M' : null;
+}
+
 /// iCal 期間字串，例如 -PT15M、-P1D
 Duration? parseTrigger(String trigger) {
   final match = RegExp(
