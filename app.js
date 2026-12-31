@@ -687,6 +687,8 @@ function finishDrag(event) {
     if (hierarchyUpdate) {
         const item = byId.get(hierarchyUpdate.id);
         item.parentId = hierarchyUpdate.parentId;
+        const parent = byId.get(String(item.parentId));
+        if (parent?.planId != null) Object.assign(item, { planId: parent.planId, stageId: parent.stageId });
         if (hierarchyUpdate.completed !== undefined) item.completed = hierarchyUpdate.completed;
         if (hierarchyUpdate.parentId === null) {
             row.classList.remove('child-item');

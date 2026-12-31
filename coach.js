@@ -852,6 +852,7 @@ Diary: ${JSON.stringify(diary)}`;
             }),
         ];
         renderAll();
+        if (open) loadWeek().then(refresh).catch(error => console.warn('[coach]', error));
     }
     const wrap = (name, after) => {
         const original = window[name];
