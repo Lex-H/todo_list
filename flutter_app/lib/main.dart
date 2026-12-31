@@ -97,7 +97,11 @@ class _StarwishAppState extends State<StarwishApp> {
           debugShowCheckedModeBanner: false,
           theme: buildTheme(palette, app.i18n.lang),
           locale: app.i18n.locale,
-          supportedLocales: kMaterialSupportedLanguages.map(Locale.new),
+          // 目前語言放最前面，繁體中文才不會被當成簡體
+          supportedLocales: [
+            app.i18n.locale,
+            ...kMaterialSupportedLanguages.map(Locale.new),
+          ],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           builder: (context, child) => ToastHost(child: child!),
           home: _home(),

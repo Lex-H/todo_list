@@ -66,7 +66,8 @@ class _ProSheetState extends State<_ProSheet> {
       final response = await http
           .get(_ratesUrl)
           .timeout(const Duration(seconds: 8));
-      _rates = (jsonDecode(response.body) as Map)['usd'] as Map<String, dynamic>;
+      _rates =
+          (jsonDecode(response.body) as Map)['usd'] as Map<String, dynamic>;
       if (mounted) setState(() {});
     } catch (_) {
       // 查不到匯率時用固定的估計值
@@ -150,18 +151,13 @@ class _ProSheetState extends State<_ProSheet> {
         ],
       ),
       children: [
-        _Tier(t('免費版'), t('永久免費'), [
-          t('無限任務'),
-          t('AI 語音對話每日 3 次'),
-          t('含廣告'),
-        ]),
+        _Tier(t('免費版'), t('永久免費'), [t('無限任務'), t('AI 語音對話每日 3 次'), t('含廣告')]),
         _Tier(t('看廣告換額度'), t('免費'), [t('觀看廣告，換取 3 次 AI 語音額度')]),
-        _Tier(
-          t('Pro 訂閱'),
-          '$_price${local ? r'（≈ $3）' : ''} ${t('/ 月')}',
-          [t('無廣告'), t('更多 AI 語音額度'), t('多裝置同步')],
-          highlight: true,
-        ),
+        _Tier(t('Pro 訂閱'), '$_price${local ? r'（≈ $3）' : ''} ${t('/ 月')}', [
+          t('無廣告'),
+          t('更多 AI 語音額度'),
+          t('多裝置同步'),
+        ], highlight: true),
         const SizedBox(height: 14),
         Text(
           t('此功能開發中，可先預約'),
@@ -188,9 +184,14 @@ class _ProSheetState extends State<_ProSheet> {
                 ),
               ),
             ),
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              child: Text(t('預約通知我')),
+            Flexible(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: _busy ? null : _submit,
+                  child: Text(t('預約通知我')),
+                ),
+              ),
             ),
           ],
         ),
@@ -262,10 +263,7 @@ class _Tier extends StatelessWidget {
             ],
           ),
           for (final feature in features)
-            Text(
-              '·  $feature',
-              style: TextStyle(fontSize: 13, color: p.muted),
-            ),
+            Text('·  $feature', style: TextStyle(fontSize: 13, color: p.muted)),
         ],
       ),
     );

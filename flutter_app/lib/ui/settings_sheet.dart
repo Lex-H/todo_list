@@ -468,7 +468,9 @@ class _StatusRow extends StatelessWidget {
             style: TextStyle(fontSize: 14, color: context.pal.text),
           ),
         ),
-        button,
+        Flexible(
+          child: Align(alignment: Alignment.centerRight, child: button),
+        ),
       ],
     ),
   );

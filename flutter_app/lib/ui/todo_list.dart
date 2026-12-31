@@ -52,6 +52,7 @@ class TodoListView extends StatefulWidget {
 
 class TodoListViewState extends State<TodoListView> {
   final _stackKey = GlobalKey();
+  final _editorKey = GlobalKey(); // 換到下一筆時沿用同一個輸入框，鍵盤才不會收起來
   final _rowKeys = <String, GlobalKey>{};
   final _controller = TextEditingController();
   final _focus = FocusNode();
@@ -419,6 +420,7 @@ class TodoListViewState extends State<TodoListView> {
   }
 
   Widget _editField(Todo todo) => TextField(
+    key: _editorKey,
     controller: _controller,
     focusNode: _focus,
     maxLines: null,
@@ -483,7 +485,7 @@ class TodoListViewState extends State<TodoListView> {
                   ),
               ],
             ),
-            Row(
+            Wrap(
               children: [
                 action(t('查看詳情'), showTodoDetails),
                 action(t('完整編輯 ···'), showTodoEditor),

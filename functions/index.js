@@ -9,6 +9,7 @@ const IS_DEV = true;
 const ALLOWED_ORIGINS = [
     'https://lex-h.github.io',
     'https://todo-list-launch.dream-huang-314.workers.dev',
+    'android-app://com.lexh.starwish', // Android App（flutter_app）
     ...(IS_DEV ? [
         'http://localhost:5500',
         'http://127.0.0.1:5500',

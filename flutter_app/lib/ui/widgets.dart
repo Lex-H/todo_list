@@ -82,9 +82,10 @@ class SheetFrame extends StatelessWidget {
         if (actions.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Wrap(
+              alignment: WrapAlignment.end,
               spacing: 10,
+              runSpacing: 8,
               children: actions,
             ),
           ),
