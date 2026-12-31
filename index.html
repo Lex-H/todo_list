@@ -44,6 +44,7 @@
     <script defer src="coach-i18n.js"></script>
     <script defer src="coach.js"></script>
     <script defer src="fit.js"></script>
+    <script defer src="games-entry.js"></script>
 </head>
 <body class="auth-locked">
     <div id="desktop-ui">
@@ -264,6 +265,14 @@
     <dialog class="app-dialog settings-dialog" data-settings-dialog>
         <form method="dialog" class="dialog-top"><h2>設定</h2><button class="dialog-close" aria-label="關閉">×</button></form>
         <div class="settings-scroll">
+            <!-- 小遊戲入口（games/，點了才載入） -->
+            <button type="button" class="account-login-row games-entry" data-open-games>
+                <span class="account-icon" aria-hidden="true">🎮</span>
+                <span>
+                    <span class="account-name">小遊戲</span>
+                    <span class="account-sub">九款小遊戲，隨時可以玩一局</span>
+                </span>
+            </button>
             <!-- 帳號 / 登入 -->
             <div class="settings-section settings-account">
                 <!-- 未登入 -->
@@ -658,6 +667,7 @@
             </div>
         </div>
     </dialog>
+    <dialog class="games-dialog" data-games-dialog aria-label="小遊戲"></dialog>
     <dialog class="app-dialog alarm-dialog" data-alarm-dialog role="alertdialog">
         <div class="dialog-top"><h2>⏰ 提醒時間到</h2></div>
         <ul class="alarm-list" data-alarm-list data-no-i18n></ul>

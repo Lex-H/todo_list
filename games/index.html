@@ -14,6 +14,7 @@
     <header>
         <h1>星空夜市</h1>
         <p id="tagline">挑一攤，玩一局。</p>
+        <button id="leave" hidden>回待辦清單</button>
         <svg id="lamps" viewBox="0 0 800 90" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg>
     </header>
     <div id="stalls"></div>
@@ -61,6 +62,15 @@
     }
     document.getElementById('lamps').innerHTML = svg;
     Arcade.ready();
+    // 從星願清單打開時（games-entry.js 會加 ?app），選單上多一顆離開的按鈕
+    if (new URLSearchParams(location.search).has('app') && parent !== window) {
+        const leave = () => parent.postMessage('starwish-games:close', location.origin);
+        const button = document.getElementById('leave');
+        button.hidden = false;
+        button.addEventListener('click', leave);
+        // 選單上按 Esc 離開；遊戲中的 Esc 由 core.js 處理成回選單
+        addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('street').hidden) leave(); }, true);
+    }
 }
 </script>
 </body>

@@ -697,6 +697,12 @@ body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
 .account-name { font-size: 15px; font-weight: 600; }
 .account-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
+/* === 小遊戲（設定最上面的入口、全螢幕畫面） === */
+.games-entry { width: 100%; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.games-entry .account-name, .games-entry .account-sub { display: block; }
+.games-dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #1d1638; }
+.games-dialog iframe { display: block; width: 100%; height: 100%; border: 0; }
+
 /* === Auth Dialog === */
 /* 未登入時隱藏整個 App，只留下對話框 */
 body.auth-locked > :not(dialog) { visibility: hidden; }

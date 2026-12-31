@@ -45,3 +45,5 @@ nav strong { font-weight: 900; font-size: 17px; white-space: nowrap; }
 .soon::before { opacity: .25; }
 .soon small { color: #9d8cc0; }
 .stall.soon:hover { transform: none; }
+#leave { margin-left: auto; align-self: center; min-height: 44px; padding: 0 16px; border-radius: 12px; background: #ffffff1f; color: var(--cream); font-size: 15px; font-weight: 900; white-space: nowrap; }
+#tagline:has(+ #leave:not([hidden])) { display: none; }
