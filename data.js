@@ -6,6 +6,7 @@
 //   users/{uid}/goals/{id}            目標
 //   users/{uid}/plans/{id}            計畫（goalId 指向目標，階段放在 stages）
 //   users/{uid}/timeEntries/{id}      時間紀錄（todoId 指向待辦；end 為 null 代表計時中）
+//   users/{uid}/timeCategories/{id}   時間紀錄的自訂類別
 //   users/{uid}/diary/{YYYY-MM-DD}    日記，一天一篇
 //   users/{uid}/chats/{YYYY-MM-DD}    和角色的對話，一天一份
 //   users/{uid}/stars/{待辦id}        星星；文件 id 就是待辦 id，所以一筆待辦最多一次
@@ -48,6 +49,9 @@
             start: orNull, end: orNull,
             pausedAt: orNull, pausedMs: value => num(value) || 0, // 暫停中的起點、已累計的暫停毫秒數
             note: str,
+        },
+        timeCategories: {   // 時間紀錄的自訂類別；name 空白代表沿用內建名稱
+            name: str, icon: str, color: str, order: num, hidden: value => !!value,
         },
         diary: {
             date: orNull, content: str, mood: orNull, tags: list,

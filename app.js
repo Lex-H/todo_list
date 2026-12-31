@@ -479,6 +479,7 @@ function renderList() {
             time.textContent = todo.dtstart.slice(11, 16);
             text.before(time);
         }
+        window.StarwishTime?.decorateRow(row, todo);
         fragment.append(row);
     });
     container.append(fragment);
