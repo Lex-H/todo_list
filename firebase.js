@@ -313,13 +313,26 @@
             }
             await Promise.all(commits);
         },
+        // 把 values 接到陣列欄位後面，不會蓋掉別台裝置剛加的
+        async append(name, id, field, values, patch) {
+            assertReady(name);
+            return collection(name).doc(Schema.docId(id)).set({
+                ...patch, id: String(id), lastModified: new Date().toISOString(),
+                [field]: firebase.firestore.FieldValue.arrayUnion(...values), updatedAt: serverTimestamp(),
+            }, { merge: true });
+        },
         async remove(name, id) {
             assertReady(name);
             return collection(name).doc(Schema.docId(id)).delete();
         },
-        async all(name) {
+        // 讀一次；連得上時讀雲端，離線時讀本機快取。range 同 watch。
+        async all(name, range) {
             assertReady(name);
-            const snapshot = await collection(name).get();
+            let query = collection(name);
+            const field = Schema.RANGE_FIELD[name];
+            if (range?.from) query = query.where(field, '>=', range.from);
+            if (range?.to) query = query.where(field, '<=', range.to);
+            const snapshot = await query.get();
             return snapshot.docs.map(doc => Schema.normalize(name, doc.data()));
         },
     };

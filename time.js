@@ -629,5 +629,5 @@
     window.matchMedia('(min-width: 1024px)').addEventListener('change', render);
     setInterval(tick, 1000);
     labelNav();
-    window.StarwishTime = { decorateRow };
+    window.StarwishTime = { decorateRow, categoryName: id => category(id).name };
 })();
