@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'google_desktop.dart';
+
 class Profile {
   const Profile({
     required this.uid,
@@ -46,7 +48,7 @@ abstract class Auth extends ChangeNotifier {
 }
 
 class FirebaseAuthService extends Auth {
-  FirebaseAuthService(this._auth) {
+  FirebaseAuthService(this._auth, {this._desktop}) {
     _auth.userChanges().listen((user) {
       _checking = false;
       _profile = user == null ? null : _toProfile(user);
@@ -55,6 +57,7 @@ class FirebaseAuthService extends Auth {
   }
 
   final FirebaseAuth _auth;
+  final DesktopGoogle? _desktop; // Windows 才有，Google 登入改用瀏覽器授權
   Profile? _profile;
   bool _checking = true;
 
@@ -99,6 +102,19 @@ class FirebaseAuthService extends Auth {
       await _auth.signInWithPopup(GoogleAuthProvider());
       return;
     }
+    if (_desktop case final desktop?) {
+      final String? idToken;
+      try {
+        idToken = await desktop.signIn();
+      } catch (error) {
+        throw AuthException('$error'.replaceFirst('Exception: ', ''));
+      }
+      if (idToken == null) throw AuthException('Google 登入沒有完成，請再試一次。');
+      await _auth.signInWithCredential(
+        GoogleAuthProvider.credential(idToken: idToken),
+      );
+      return;
+    }
     final GoogleSignInAccount account;
     try {
       account = await GoogleSignIn.instance.authenticate();
@@ -132,7 +148,7 @@ class FirebaseAuthService extends Auth {
   Future<void> signOut() async {
     await _auth.signOut();
     // 下次 Google 登入時才會重新詢問要用哪個帳號
-    if (!kIsWeb) await GoogleSignIn.instance.signOut();
+    if (!kIsWeb && _desktop == null) await GoogleSignIn.instance.signOut();
   }
 
   @override

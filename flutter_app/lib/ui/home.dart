@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,7 @@ import 'chat_sheet.dart';
 import 'pro_sheet.dart';
 import 'settings_sheet.dart';
 import 'theme.dart';
+import 'toast_host.dart';
 import 'todo_list.dart';
 import 'widgets.dart';
 
@@ -50,8 +52,91 @@ class _HomePageState extends State<HomePage> {
     showChat(context);
   }
 
+  void _undo() {
+    if (!app.store.canUndo) return;
+    app.sound.play(Sfx.undo);
+    app.store.undo();
+  }
+
+  void _redo() {
+    if (!app.store.canRedo) return;
+    app.sound.play(Sfx.redo);
+    app.store.redo();
+  }
+
+  /// 鍵盤快速鍵。輸入文字時，Ctrl+Z 由輸入框自己處理
+  Map<ShortcutActivator, VoidCallback> get _shortcuts => {
+    const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
+        _list.currentState?.addBlank(),
+    const SingleActivator(LogicalKeyboardKey.keyZ, control: true): _undo,
+    const SingleActivator(LogicalKeyboardKey.keyY, control: true): _redo,
+    const SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true):
+        _redo,
+    const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
+        showSettings(context),
+    const SingleActivator(LogicalKeyboardKey.escape): () =>
+        _list.currentState?.finishEdit(),
+    for (final (index, key) in const [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.digit5,
+      LogicalKeyboardKey.digit6,
+    ].indexed)
+      SingleActivator(key, control: true): () =>
+          _selectView(TodoView.values[index]),
+  };
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: _shortcuts,
+    // 用 FocusScope：輸入框失去焦點後，焦點仍留在這裡，快速鍵才繼續有效
+    child: FocusScope(
+      autofocus: true,
+      child: isWide(context) ? _buildWide(context) : _buildNarrow(context),
+    ),
+  );
+
+  Widget _buildWide(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SideBar(
+            onSelect: _selectView,
+            onUndo: _undo,
+            onRedo: _redo,
+            onChat: _openChat,
+          ),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 14),
+                      const _Header(),
+                      const _AddForm(),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: TodoListView(key: _list, bottomPadding: 28),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildNarrow(BuildContext context) {
     final p = context.pal;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
@@ -110,7 +195,11 @@ class _HomePageState extends State<HomePage> {
         ),
         bottomNavigationBar: keyboardOpen
             ? null
-            : _BottomBar(onAdd: () => _list.currentState?.addBlank()),
+            : _BottomBar(
+                onAdd: () => _list.currentState?.addBlank(),
+                onUndo: _undo,
+                onRedo: _redo,
+              ),
       ),
     );
   }
@@ -145,9 +234,8 @@ class _Header extends StatelessWidget {
                 ValueListenableBuilder(
                   valueListenable: app.today,
                   builder: (context, _, _) => Text(
-                    DateFormat.yMMMMEEEEd(
-                      app.i18n.intlLocale,
-                    ).format(DateTime.now()),
+                    DateFormat.yMMMMEEEEd(app.i18n.intlLocale)
+                        .format(DateTime.now()),
                     style: TextStyle(fontSize: 14, color: p.muted),
                   ),
                 ),
@@ -155,6 +243,186 @@ class _Header extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 大視窗上方的新增列
+class _AddForm extends StatefulWidget {
+  const _AddForm();
+
+  @override
+  State<_AddForm> createState() => _AddFormState();
+}
+
+class _AddFormState extends State<_AddForm> {
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final raw = _controller.text.trim();
+    _focus.requestFocus(); // 可以接著輸入下一筆
+    if (raw.isEmpty) return;
+    app.sound.play(Sfx.add);
+    final parsed = app.store.parseTitle(raw, const []);
+    final id = app.store.add(
+      parsed.text.isEmpty ? raw : parsed.text,
+      categories: parsed.categories,
+    );
+    for (final tag in parsed.unknownTags) {
+      askNewLabel(id, tag);
+    }
+    _controller.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: TextField(
+      controller: _controller,
+      focusNode: _focus,
+      style: TextStyle(fontSize: 16, color: context.pal.text),
+      onSubmitted: (_) => _submit(),
+      decoration: InputDecoration(
+        hintText: t('新增一個任務...'),
+        contentPadding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+        suffixIcon: Padding(
+          padding: const EdgeInsets.all(8),
+          child: FilledButton(onPressed: _submit, child: Text(t('新增'))),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 大視窗左側欄
+class _SideBar extends StatelessWidget {
+  const _SideBar({
+    required this.onSelect,
+    required this.onUndo,
+    required this.onRedo,
+    required this.onChat,
+  });
+
+  final ValueChanged<TodoView> onSelect;
+  final VoidCallback onUndo;
+  final VoidCallback onRedo;
+  final VoidCallback onChat;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    Widget item(
+      IconData icon,
+      String label,
+      VoidCallback? onTap, {
+      String? shortcut,
+      bool active = false,
+      Color? color,
+    }) {
+      final tint = onTap == null
+          ? p.muted.withValues(alpha: 0.4)
+          : color ?? (active ? p.accent : p.muted);
+      return Material(
+        color: active ? p.accent.withValues(alpha: 0.1) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              spacing: 12,
+              children: [
+                Icon(icon, size: 20, color: tint),
+                Expanded(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, color: tint),
+                  ),
+                ),
+                if (shortcut != null)
+                  Text(
+                    shortcut,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: p.muted.withValues(alpha: 0.6),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: 240,
+      decoration: BoxDecoration(
+        color: p.sidebar,
+        border: Border(right: BorderSide(color: p.border)),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: ListenableBuilder(
+        listenable: app.store,
+        builder: (context, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final view in TodoView.values)
+                    item(
+                      _viewIcons[view]!,
+                      viewLabel(view),
+                      () => onSelect(view),
+                      shortcut: 'Ctrl+${view.index + 1}',
+                      active: view == app.store.view,
+                    ),
+                  Divider(color: p.border, height: 25),
+                  item(
+                    Icons.undo_rounded,
+                    t('上一步'),
+                    app.store.canUndo ? onUndo : null,
+                    shortcut: 'Ctrl+Z',
+                  ),
+                  item(
+                    Icons.redo_rounded,
+                    t('下一步'),
+                    app.store.canRedo ? onRedo : null,
+                    shortcut: 'Ctrl+Y',
+                  ),
+                  Divider(color: p.border, height: 25),
+                  item(
+                    Icons.settings_outlined,
+                    t('設定'),
+                    () => showSettings(context),
+                    shortcut: 'Ctrl+,',
+                  ),
+                  item(
+                    Icons.star_rounded,
+                    t('升級 Pro'),
+                    () => showPro(context),
+                    color: p.accent,
+                  ),
+                ],
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _GlowingAvatar(onTap: onChat),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -302,8 +570,14 @@ class _ViewMenu extends StatelessWidget {
 }
 
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.onAdd});
+  const _BottomBar({
+    required this.onAdd,
+    required this.onUndo,
+    required this.onRedo,
+  });
   final VoidCallback onAdd;
+  final VoidCallback onUndo;
+  final VoidCallback onRedo;
 
   @override
   Widget build(BuildContext context) {
@@ -355,22 +629,12 @@ class _BottomBar extends StatelessWidget {
                     button(
                       t('復原'),
                       Icons.undo_rounded,
-                      app.store.canUndo
-                          ? () {
-                              app.sound.play(Sfx.undo);
-                              app.store.undo();
-                            }
-                          : null,
+                      app.store.canUndo ? onUndo : null,
                     ),
                     button(
                       t('重做'),
                       Icons.redo_rounded,
-                      app.store.canRedo
-                          ? () {
-                              app.sound.play(Sfx.redo);
-                              app.store.redo();
-                            }
-                          : null,
+                      app.store.canRedo ? onRedo : null,
                     ),
                     button(
                       t('新增空白任務'),

@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,8 +31,9 @@ Future<void> start(
   String lang = 'zh-TW',
   FakeAuth? auth,
   Map<String, Object> saved = const {},
+  Size size = const Size(360, 640),
 }) async {
-  tester.view.physicalSize = const Size(360, 640);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await initializeDateFormatting();
@@ -41,8 +44,7 @@ Future<void> start(
 }
 
 Finder handle(String title) => find.byWidgetPredicate(
-  (w) =>
-      w is Semantics && (w.properties.label ?? '').contains('長按拖曳「$title」'),
+  (w) => w is Semantics && (w.properties.label ?? '').contains('長按拖曳「$title」'),
 );
 
 void main() {
@@ -114,6 +116,46 @@ void main() {
     expect(app.store.visible[2]['parentId'], isNull);
   });
 
+  testWidgets('大視窗：側欄、新增列、滑鼠拖曳、快速鍵', (tester) async {
+    await start(tester, size: const Size(1100, 700));
+    app.store.deleteAll();
+    await settle(tester);
+    for (final title in ['乙', '甲 #工作']) {
+      await tester.enterText(find.byType(TextField), title);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+    }
+    expect(app.store.todos.first['categories'], ['工作']);
+
+    final mouse = await tester.startGesture(
+      tester.getCenter(handle('甲')),
+      kind: PointerDeviceKind.mouse,
+    );
+    for (var i = 0; i < 5; i++) {
+      await mouse.moveBy(const Offset(0, 20));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await mouse.up();
+    await settle(tester);
+    expect(app.store.visible.first['summary'], '乙');
+
+    Future<void> ctrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester);
+    }
+
+    await ctrl(LogicalKeyboardKey.keyZ);
+    expect(app.store.visible.first['summary'], '甲');
+    await ctrl(LogicalKeyboardKey.keyY);
+    expect(app.store.visible.first['summary'], '乙');
+    await ctrl(LogicalKeyboardKey.digit2);
+    expect(find.text('今天沒有任何待辦事項。'), findsOneWidget);
+    await tapText(tester, '設定');
+    expect(find.text('背景音樂'), findsOneWidget);
+  });
+
   testWidgets('切換視圖和標籤', (tester) async {
     await start(tester);
     await tester.tap(find.byTooltip('切換視圖'));
@@ -161,7 +203,10 @@ void main() {
   });
 
   testWidgets('第一次使用的引導', (tester) async {
-    await start(tester, saved: {'sw_lang_chosen': false, '_sw_onboarded': false});
+    await start(
+      tester,
+      saved: {'sw_lang_chosen': false, '_sw_onboarded': false},
+    );
     expect(find.byType(OnboardingPage), findsOneWidget);
     for (final text in ['OK', '下一步', '開始使用']) {
       await tester.ensureVisible(find.textContaining(text));

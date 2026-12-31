@@ -18,7 +18,12 @@ class FakeAuth extends Auth {
   void become(String? uid) {
     _profile = uid == null
         ? null
-        : Profile(uid: uid, name: 'Test User', email: '$uid@example.com', hasPassword: true);
+        : Profile(
+            uid: uid,
+            name: 'Test User',
+            email: '$uid@example.com',
+            hasPassword: true,
+          );
     notifyListeners();
   }
 

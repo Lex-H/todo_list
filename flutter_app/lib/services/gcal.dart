@@ -25,7 +25,7 @@ abstract class CalendarAccess {
 }
 
 class GoogleCalendarAccess implements CalendarAccess {
-  static const _scopes = [
+  static const scopes = [
     'https://www.googleapis.com/auth/calendar.events.owned.readonly',
   ];
 
@@ -36,8 +36,8 @@ class GoogleCalendarAccess implements CalendarAccess {
   Future<String?> token({required bool ask}) async {
     try {
       final authorization = ask
-          ? await _client.authorizeScopes(_scopes)
-          : await _client.authorizationForScopes(_scopes);
+          ? await _client.authorizeScopes(scopes)
+          : await _client.authorizationForScopes(scopes);
       return authorization?.accessToken;
     } on GoogleSignInException catch (error) {
       if (!ask || error.code == GoogleSignInExceptionCode.canceled) return null;
@@ -231,8 +231,7 @@ class GoogleCalendar extends ChangeNotifier {
           continue;
         }
         final fields = _fields(event);
-        final rescheduled =
-            _day(fields['dtstart']) != _day(item['dtstart']);
+        final rescheduled = _day(fields['dtstart']) != _day(item['dtstart']);
         updated++;
         kept.add({
           ...item,
@@ -421,7 +420,10 @@ String htmlToText(String html) {
     'nbsp': ' ',
   };
   return html
-      .replaceAll(RegExp(r'<br\s*/?>|</(p|div|li)>', caseSensitive: false), '\n')
+      .replaceAll(
+        RegExp(r'<br\s*/?>|</(p|div|li)>', caseSensitive: false),
+        '\n',
+      )
       .replaceAll(RegExp(r'</?[a-zA-Z][^>]*>'), '')
       .replaceAllMapped(RegExp(r'&(#x[0-9a-fA-F]+|#\d+|\w+);'), (match) {
         final name = match[1]!;

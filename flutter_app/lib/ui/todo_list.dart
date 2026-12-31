@@ -44,7 +44,10 @@ class _Drag {
 }
 
 class TodoListView extends StatefulWidget {
-  const TodoListView({super.key});
+  const TodoListView({super.key, this.bottomPadding = 160});
+
+  /// 留白讓最後一筆不會被右下角的按鈕擋住
+  final double bottomPadding;
 
   @override
   State<TodoListView> createState() => TodoListViewState();
@@ -102,10 +105,7 @@ class TodoListViewState extends State<TodoListView> {
     final summary = parsed.text.isEmpty ? todo.summary : parsed.text;
     if (summary != todo.summary ||
         parsed.categories.length != todo.categories.length) {
-      _store.update(id, {
-        'summary': summary,
-        'categories': parsed.categories,
-      });
+      _store.update(id, {'summary': summary, 'categories': parsed.categories});
     }
     for (final tag in parsed.unknownTags) {
       askNewLabel(id, tag);
@@ -141,9 +141,7 @@ class TodoListViewState extends State<TodoListView> {
         if (added) label,
       ],
     });
-    showUndoToast(
-      t(added ? '任務已加入「{l}」' : '任務已從「{l}」移除', {'l': t(label)}),
-    );
+    showUndoToast(t(added ? '任務已加入「{l}」' : '任務已從「{l}」移除', {'l': t(label)}));
   }
 
   Future<void> _openSheet(
@@ -344,8 +342,7 @@ class TodoListViewState extends State<TodoListView> {
                   ),
                 ListView.builder(
                   controller: _scroll,
-                  // 留白讓最後一筆不會被右下角的按鈕擋住
-                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 160),
+                  padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPadding),
                   itemCount: items.length,
                   itemBuilder: (context, index) =>
                       _buildItem(items[index], drag),
@@ -413,9 +410,7 @@ class TodoListViewState extends State<TodoListView> {
       left: drag.rect.left - origin.dx + drag.dx,
       top: drag.top - origin.dy,
       width: drag.rect.width,
-      child: IgnorePointer(
-        child: _TodoRow(todo: drag.todo, lifted: true),
-      ),
+      child: IgnorePointer(child: _TodoRow(todo: drag.todo, lifted: true)),
     );
   }
 
@@ -441,15 +436,17 @@ class TodoListViewState extends State<TodoListView> {
 
   Widget _editHint(Todo todo) {
     final p = context.pal;
-    Widget action(String label, Future<void> Function(BuildContext, String) open) =>
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: p.muted,
-            textStyle: const TextStyle(fontSize: 13),
-          ),
-          onPressed: () => _openSheet(todo.id, open),
-          child: Text(label),
-        );
+    Widget action(
+      String label,
+      Future<void> Function(BuildContext, String) open,
+    ) => TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: p.muted,
+        textStyle: const TextStyle(fontSize: 13),
+      ),
+      onPressed: () => _openSheet(todo.id, open),
+      child: Text(label),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.sidebar,
@@ -667,10 +664,9 @@ class _TodoRow extends StatelessWidget {
               _CheckBox(
                 checked: todo.completed,
                 burst: burst,
-                label: t(
-                  todo.completed ? '標記「{s}」為未完成' : '完成「{s}」',
-                  {'s': todo.summary},
-                ),
+                label: t(todo.completed ? '標記「{s}」為未完成' : '完成「{s}」', {
+                  's': todo.summary,
+                }),
                 onTap: onToggle,
               ),
               if (time != null)
@@ -744,6 +740,8 @@ class _DragHandle extends StatelessWidget {
             GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
               () => LongPressGestureRecognizer(
                 duration: const Duration(milliseconds: 350),
+                supportedDevices: {...PointerDeviceKind.values}
+                  ..remove(PointerDeviceKind.mouse),
               ),
               (recognizer) => recognizer
                 ..onLongPressStart = ((details) =>
@@ -753,11 +751,26 @@ class _DragHandle extends StatelessWidget {
                 ..onLongPressEnd = ((_) => onEnd?.call())
                 ..onLongPressCancel = onEnd,
             ),
+        // 滑鼠不必長按，按住就能拖
+        PanGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
+              () => PanGestureRecognizer(
+                supportedDevices: {PointerDeviceKind.mouse},
+              )..dragStartBehavior = DragStartBehavior.down,
+              (recognizer) => recognizer
+                ..onStart = ((details) => onStart?.call(details.globalPosition))
+                ..onUpdate = ((details) => onMove?.call(details.globalPosition))
+                ..onEnd = ((_) => onEnd?.call())
+                ..onCancel = onEnd,
+            ),
       },
-      child: SizedBox(
-        width: 40,
-        height: 62,
-        child: Icon(Icons.drag_indicator, color: color, size: 22),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: SizedBox(
+          width: 40,
+          height: 62,
+          child: Icon(Icons.drag_indicator, color: color, size: 22),
+        ),
       ),
     ),
   );

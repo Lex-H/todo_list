@@ -7,22 +7,46 @@ import 'theme.dart';
 /// 從畫面下方滑出的視窗，對應網頁版手機尺寸的對話框
 Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) async {
   app.sound.play(Sfx.open);
-  final result = await showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: context.pal.card,
-    barrierColor: context.pal.barrier,
-    constraints: const BoxConstraints(maxWidth: 560),
-    shape: RoundedRectangleBorder(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      side: BorderSide(color: context.pal.border),
-    ),
-    builder: builder,
-  );
+  final result = isWide(context)
+      ? await _showDialog<T>(context, builder)
+      : await _showBottomSheet<T>(context, builder);
   app.sound.play(Sfx.close);
   return result;
 }
+
+/// 電腦的大視窗：左側欄加右側清單，彈出內容顯示在正中間
+bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 1024;
+
+Future<T?> _showDialog<T>(BuildContext context, WidgetBuilder builder) =>
+    showDialog<T>(
+      context: context,
+      barrierColor: context.pal.barrier,
+      builder: (context) => Dialog(
+        backgroundColor: context.pal.card,
+        clipBehavior: Clip.antiAlias,
+        constraints: const BoxConstraints(maxWidth: 560),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: context.pal.border),
+        ),
+        child: builder(context),
+      ),
+    );
+
+Future<T?> _showBottomSheet<T>(BuildContext context, WidgetBuilder builder) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: context.pal.card,
+      barrierColor: context.pal.barrier,
+      constraints: const BoxConstraints(maxWidth: 560),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: context.pal.border),
+      ),
+      builder: builder,
+    );
 
 /// 視窗的共同版面：標題列、可捲動的內容、固定在下面的按鈕
 class SheetFrame extends StatelessWidget {
