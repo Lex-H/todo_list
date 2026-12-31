@@ -3,6 +3,8 @@ const admin = require('firebase-admin');
 
 admin.initializeApp();
 
+Object.assign(exports, require('./reminders'));
+
 // main 分支：true；merge 到 launch/private 時改為 false（同 IS_LAUNCH 慣例）
 const IS_DEV = true;
 

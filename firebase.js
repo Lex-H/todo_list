@@ -21,6 +21,9 @@
         appId: "1:828270363227:web:1c1cb4a2ea7b62332b357e"
     };
 
+    // 網頁推播金鑰：Firebase Console → 專案設定 → Cloud Messaging → 網路推播憑證（公開金鑰，可放在前端）
+    const VAPID_KEY = '';
+
     // Firestore 安全規則在 firestore.rules，資料放在哪裡見 data.js
     if (!FIREBASE_CONFIG) return;
 
@@ -216,13 +219,37 @@
         });
     });
 
+    function scheduleDoc() {
+        return db.collection('pushSchedules').doc(currentUser.uid);
+    }
+
     window.StarwishFirebase = {
+        vapidKey: VAPID_KEY,
+        saveReminders(items) {
+            if (!currentUser) return Promise.resolve();
+            return scheduleDoc().set({
+                items,
+                nextAt: items.length ? items[0].at : firebase.firestore.FieldValue.delete()
+            }, { merge: true });
+        },
+        addPushToken(token) {
+            return scheduleDoc().set({ tokens: firebase.firestore.FieldValue.arrayUnion(token) }, { merge: true });
+        },
+        removePushToken(token) {
+            return scheduleDoc().set({ tokens: firebase.firestore.FieldValue.arrayRemove(token) }, { merge: true });
+        },
         signIn() {
             return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
         },
         async signOut() {
-            // 先送出最後的修改；離線時最多等 3 秒，沒送達的記在本機，下次登入再送
-            await Promise.race([flushSave(), new Promise(resolve => setTimeout(resolve, 3000))]);
+            // 先送出最後的修改並移除這台裝置的推播 token；離線時最多等 3 秒，沒送達的待辦記在本機，下次登入再送
+            await Promise.race([
+                Promise.all([
+                    flushSave(),
+                    Promise.resolve(window.StarwishReminders?.beforeSignOut()).catch(() => {}),
+                ]),
+                new Promise(resolve => setTimeout(resolve, 3000))
+            ]);
             return auth.signOut();
         },
         getUid() { return currentUser ? currentUser.uid : null; },
