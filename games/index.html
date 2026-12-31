@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>星空夜市小遊戲</title>
+<meta name="claude:search" content="星空夜市小遊戲：一條掛滿燈籠的夜市街，每個攤位是一款一到三分鐘的小遊戲，用手指、滑鼠或鍵盤就能玩。深紫夜空、暖色攤位，中文介面，最佳紀錄存在自己的瀏覽器。mini games, arcade, casual game collection.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1638">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;900&display=swap">
+<link rel="stylesheet" href="games.css">
+</head>
+<body>
+<main id="street">
+    <header>
+        <h1>星空夜市</h1>
+        <p id="tagline">挑一攤，玩一局。</p>
+        <button id="leave" hidden>回待辦清單</button>
+        <svg id="lamps" viewBox="0 0 800 90" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg>
+    </header>
+    <div id="stalls"></div>
+</main>
+<section id="room" hidden>
+    <nav>
+        <button id="back">‹ 夜市</button>
+        <strong id="gname"></strong>
+        <span id="hud" aria-live="off"></span>
+        <button id="mute" aria-pressed="true">音效</button>
+    </nav>
+    <div id="play">
+        <div id="housing">
+            <canvas id="stage" width="360" height="600" tabindex="0" aria-label="遊戲畫面"></canvas>
+            <div id="card" role="dialog" aria-labelledby="ctitle" hidden>
+                <img id="face" alt="" src="img/cat.webp">
+                <h2 id="ctitle"></h2>
+                <p id="cbig" hidden></p>
+                <p id="ctext"></p>
+                <p id="cnote"></p>
+                <div id="cbtns"></div>
+            </div>
+        </div>
+    </div>
+</section>
+<script src="art.js"></script>
+<script src="core.js"></script>
+<script src="tsundere.js"></script>
+<script src="meteor.js"></script>
+<script src="bento.js"></script>
+<script src="thief.js"></script>
+<script src="seven.js"></script>
+<script src="journal.js"></script>
+<script src="cheer.js"></script>
+<script src="orbit.js"></script>
+<script src="guild.js"></script>
+<script>
+{
+    // 燈籠串
+    const colors = ['#ff6b57', '#ffb545', '#ff8fa8', '#ffd98a'];
+    let svg = '<path d="M-10 8Q200 58 400 18T810 10" fill="none" stroke="#0d0920" stroke-width="3"/>';
+    for (let i = 0; i < 15; i++) {
+        const x = 20 + i * 54, y = 22 + Math.sin(i * 0.9 + 0.4) * 12;
+        svg += `<g transform="translate(${x} ${y})"><path d="M0-8V4" stroke="#0d0920" stroke-width="2"/><ellipse cy="20" rx="15" ry="17" fill="${colors[i % 4]}"/><ellipse cy="20" rx="6" ry="17" fill="#fff" opacity=".28"/><path d="M-8 4H8M-8 36H8" stroke="#3a1d2e" stroke-width="4" stroke-linecap="round"/><path d="M0 38v10" stroke="${colors[i % 4]}" stroke-width="2"/></g>`;
+    }
+    document.getElementById('lamps').innerHTML = svg;
+    Arcade.ready();
+    // 從星願清單打開時（games-entry.js 會加 ?app），選單上多一顆離開的按鈕
+    if (new URLSearchParams(location.search).has('app') && parent !== window) {
+        const leave = () => parent.postMessage('starwish-games:close', location.origin);
+        const button = document.getElementById('leave');
+        button.hidden = false;
+        button.addEventListener('click', leave);
+        // 選單上按 Esc 離開；遊戲中的 Esc 由 core.js 處理成回選單
+        addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('street').hidden) leave(); }, true);
+    }
+}
+</script>
+</body>
+</html>
