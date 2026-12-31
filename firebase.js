@@ -187,21 +187,16 @@
 
     // === 會員頭像 ===
     // 自己上傳的照片縮小後以 data URL 存在 users/{uid}/data/avatar，跟著帳號同步。
-    // 顯示順序：上傳的照片 → Google 帳號照片 → 預設圖片。
-    const DEFAULT_AVATAR = 'assets/avatar-default.svg';
+    // 顯示順序：上傳的照片 → 選的角色 → Google 帳號照片 → 預設角色（畫面在 member-avatar.js）
     const AVATAR_SIZE = 256;
-    let customAvatar   = null;
-    let stopAvatar     = null;
+    let customAvatar    = null;
+    let avatarCharacter = null;
+    let stopAvatar      = null;
 
     const avatarDoc = () => collection('data').doc('avatar');
 
     function renderAvatar() {
-        const src = customAvatar || currentUser?.photoURL || DEFAULT_AVATAR;
-        document.querySelectorAll('[data-profile-photo]').forEach(el => {
-            // 圖片網址失效（例如 Google 照片載入被拒）時改用預設圖片
-            el.onerror = () => { el.onerror = null; el.src = DEFAULT_AVATAR; };
-            if (el.getAttribute('src') !== src) el.src = src;
-        });
+        window.StarwishMemberAvatar?.show({ custom: customAvatar, character: avatarCharacter, google: currentUser?.photoURL || null });
         document.querySelectorAll('[data-avatar-remove]').forEach(el => { el.hidden = !customAvatar; });
     }
 
@@ -209,10 +204,12 @@
         stopAvatar?.();
         stopAvatar = null;
         customAvatar = null; // 換帳號時不能留著上一位的照片
+        avatarCharacter = null;
         if (currentUser) {
             stopAvatar = avatarDoc().onSnapshot(doc => {
                 const image = doc.data()?.image;
                 customAvatar = typeof image === 'string' && image.startsWith('data:image/') ? image : null;
+                avatarCharacter = doc.data()?.character || null;
                 renderAvatar();
             }, error => console.warn('[Firebase] 讀取頭像失敗：', error.message));
         }
@@ -349,6 +346,11 @@
             const image = await shrinkImage(file);
             if (currentUser?.uid !== uid) throw new Error('帳號已變更');
             return { saved: avatarDoc().set({ image, updatedAt: serverTimestamp() }) };
+        },
+        // 選角色會取代上傳的照片；傳 null 回到 Google 照片或預設角色
+        saveAvatarCharacter(character) {
+            if (!currentUser) return Promise.reject(new Error('未登入'));
+            return character ? avatarDoc().set({ character, updatedAt: serverTimestamp() }) : avatarDoc().delete();
         },
         removeAvatar() {
             if (!currentUser) return Promise.reject(new Error('未登入'));
