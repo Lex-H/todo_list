@@ -209,12 +209,17 @@
         </div>
         <div class="settings-scroll">
             <div class="profile-header">
-                <img class="profile-photo" data-profile-photo src="" alt="頭像">
+                <img class="profile-photo" data-profile-photo src="assets/avatar-default.svg" alt="頭像" referrerpolicy="no-referrer">
                 <div class="profile-info">
                     <span class="profile-display-name" data-profile-display-name>-</span>
                     <span class="profile-email" data-profile-email>-</span>
                     <span class="profile-joined" data-profile-joined></span>
                 </div>
+            </div>
+            <div class="settings-section profile-avatar-actions">
+                <button type="button" class="secondary-button" data-avatar-upload>上傳照片</button>
+                <button type="button" class="secondary-button" data-avatar-remove hidden>移除照片</button>
+                <input type="file" accept="image/*" data-avatar-file hidden>
             </div>
             <div class="settings-section">
                 <label class="field-label" for="profile-name-input" style="margin-top:0">修改暱稱</label>
@@ -253,7 +258,7 @@
                 </div>
                 <!-- 已登入 -->
                 <div data-open-profile class="account-login-row" hidden style="cursor:pointer">
-                    <img class="account-avatar" data-profile-photo src="" alt="頭像">
+                    <img class="account-avatar" data-profile-photo src="assets/avatar-default.svg" alt="頭像" referrerpolicy="no-referrer">
                     <div>
                         <div class="account-name" data-profile-nav-name>會員</div>
                         <div class="account-sub">點擊查看會員資料</div>

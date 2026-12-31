@@ -721,6 +721,7 @@ body.auth-locked [data-close-auth] { display: none; }
 .profile-dialog { width: 380px; max-width: calc(100vw - 32px); }
 .profile-header { display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); margin-bottom: 4px; }
 .profile-photo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-color); flex: 0 0 auto; }
+.profile-avatar-actions { display: flex; gap: 10px; flex-wrap: wrap; border-top: 0; }
 .profile-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .profile-display-name { font-size: 17px; font-weight: 700; }
 .profile-email { font-size: 13px; color: var(--text-muted); word-break: break-all; }
