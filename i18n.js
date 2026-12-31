@@ -432,8 +432,17 @@
         if (typeof window.onLangChange === 'function') window.onLangChange(code);
     }
 
+    // 各功能自己的翻譯放在自己的檔案，用這個加進來
+    function add(rows) {
+        Object.entries(rows).forEach(([key, values]) => {
+            if (HAS_KEY(key)) return;
+            TABLE[key] = values;
+            ORDER.forEach((code, i) => { STRINGS[code][key] = values[i]; });
+        });
+    }
+
     window.I18N = {
-        LANGS, LANG_EN_NAMES, detectLang, getLang, setLang, applyI18n,
+        add, LANGS, LANG_EN_NAMES, detectLang, getLang, setLang, applyI18n,
         isChosen: () => localStorage.getItem(CHOSEN) === '1',
         markChosen: () => localStorage.setItem(CHOSEN, '1'),
     };

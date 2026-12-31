@@ -291,7 +291,7 @@
     window.StarwishData = {
         // 持續監聽，資料一變就呼叫 onItems(陣列)。回傳取消監聽的函式。
         // range = { from, to }（含頭尾）只讀取某段日期，適用 timeEntries、diary、chats。
-        watch(name, onItems, range) {
+        watch(name, onItems, range, onError) {
             assertReady(name);
             let query = collection(name);
             const field = Schema.RANGE_FIELD[name];
@@ -299,7 +299,10 @@
             if (range?.to) query = query.where(field, '<=', range.to);
             return query.onSnapshot(
                 snapshot => onItems(snapshot.docs.map(doc => Schema.normalize(name, doc.data()))),
-                error => console.warn(`[Firebase] 讀取 ${name} 失敗：`, error.message));
+                error => {
+                    console.warn(`[Firebase] 讀取 ${name} 失敗：`, error.message);
+                    onError?.(error);
+                });
         },
         // 新增或更新。只會改到有給的欄位；新增時記得給 created。
         async save(name, item) { return this.saveAll(name, [item]); },
