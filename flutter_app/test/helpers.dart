@@ -7,6 +7,7 @@ import 'package:starwish/core/i18n.dart';
 import 'package:starwish/services/auth.dart';
 import 'package:starwish/services/chat.dart';
 import 'package:starwish/services/gcal.dart';
+import 'package:starwish/services/reminders.dart';
 import 'package:http/http.dart' as http;
 
 class FakeAuth extends Auth {
@@ -88,6 +89,7 @@ Future<AppState> createApp({
   http.Client? client,
   VoiceRecorder? recorder,
   CalendarAccess? calendar,
+  ReminderBackend? reminders,
 }) async {
   SharedPreferences.setMockInitialValues({
     'sw_lang': lang,
@@ -104,6 +106,7 @@ Future<AppState> createApp({
     httpClient: client,
     recorder: recorder ?? FakeRecorder(),
     calendarAccess: calendar ?? FakeCalendar(),
+    reminderBackend: reminders,
     soundEnabled: false,
   );
 }

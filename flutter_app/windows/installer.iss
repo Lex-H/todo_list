@@ -32,5 +32,8 @@ Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recurs
 Name: "{autoprograms}\星願清單"; Filename: "{app}\starwish.exe"
 Name: "{autodesktop}\星願清單"; Filename: "{app}\starwish.exe"; Tasks: desktopicon
 
+[UninstallRun]
+Filename: "{sys}\schtasks.exe"; Parameters: "/delete /f /tn ""Starwish Alarm"""; Flags: runhidden; RunOnceId: "AlarmTask"
+
 [Run]
 Filename: "{app}\starwish.exe"; Description: "{cm:LaunchProgram,星願清單}"; Flags: nowait postinstall skipifsilent

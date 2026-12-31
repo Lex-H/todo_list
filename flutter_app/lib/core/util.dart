@@ -9,10 +9,8 @@ String nowIso([DateTime? time]) => DateTime.fromMillisecondsSinceEpoch(
   isUtc: true,
 ).toIso8601String();
 
-String randomSuffix([int length = 6]) => List.generate(
-  length,
-  (_) => _random.nextInt(36).toRadixString(36),
-).join();
+String randomSuffix([int length = 6]) =>
+    List.generate(length, (_) => _random.nextInt(36).toRadixString(36)).join();
 
 /// 新待辦、紀錄用的 id，格式同網頁版。
 String newId() => '${DateTime.now().millisecondsSinceEpoch}-${randomSuffix()}';

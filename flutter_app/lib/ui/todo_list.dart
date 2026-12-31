@@ -8,6 +8,7 @@ import '../data/schema.dart';
 import '../data/todo_store.dart';
 import '../services/sound.dart';
 import 'edit_sheet.dart';
+import 'reminder_sheet.dart';
 import 'theme.dart';
 import 'toast_host.dart';
 import 'view_sheet.dart';
@@ -484,6 +485,7 @@ class TodoListViewState extends State<TodoListView> {
             ),
             Wrap(
               children: [
+                action(t('設定提醒'), showReminderSheet),
                 action(t('查看詳情'), showTodoDetails),
                 action(t('完整編輯 ···'), showTodoEditor),
               ],

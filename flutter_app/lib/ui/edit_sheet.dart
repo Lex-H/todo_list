@@ -5,7 +5,9 @@ import '../app_state.dart';
 import '../core/util.dart';
 import '../data/schema.dart';
 import '../data/todo_store.dart';
+import '../services/reminders.dart';
 import '../services/sound.dart';
+import 'reminder_sheet.dart';
 import 'theme.dart';
 import 'toast_host.dart';
 import 'widgets.dart';
@@ -24,7 +26,14 @@ const alarmLabels = {
   '-PT1440M': '1 天前',
 };
 
-String alarmLabel(String trigger) => t(alarmLabels[trigger] ?? trigger);
+/// 提醒的名稱；不是固定選項時顯示實際時間
+String alarmLabel(String trigger, [DateTime? base]) {
+  if (alarmLabels[trigger] case final label?) return t(label);
+  final offset = parseTrigger(trigger);
+  return base == null || offset == null
+      ? trigger
+      : formatTodoTime(localDateTime(base.add(offset)));
+}
 
 /// 待辦的時間是沒有時區的本地時間；匯入的 iCal 可能帶 Z（UTC），先換成本地
 DateTime? parseTodoTime(Object? value) =>
@@ -61,7 +70,12 @@ class _EditSheetState extends State<_EditSheet> {
   );
   late String _bucket = widget.todo.bucket;
   late final Set<String> _categories = {...widget.todo.categories};
-  late final List<String> _alarms = [...widget.todo.alarms];
+
+  /// 提醒時間 → 是不是鬧鐘
+  late final Map<String, bool> _alarms = {
+    for (final alarm in (widget.todo['valarm'] as List).cast<Map>())
+      alarm['trigger'] as String: alarm['action'] == 'AUDIO',
+  };
   late String? _due = widget.todo['due'] as String?;
   late String? _start = widget.todo['dtstart'] as String?;
   late String? _end = widget.todo['dtend'] as String?;
@@ -134,8 +148,12 @@ class _EditSheetState extends State<_EditSheet> {
       'transp': _free ? 'TRANSPARENT' : 'OPAQUE',
       'visibility': _visibility,
       'valarm': [
-        for (final trigger in _alarms)
-          alarmsBefore[trigger] ?? {'trigger': trigger, 'action': 'DISPLAY'},
+        for (final MapEntry(key: trigger, value: isAlarm) in _alarms.entries)
+          {
+            ...?alarmsBefore[trigger],
+            'trigger': trigger,
+            'action': isAlarm ? 'AUDIO' : 'DISPLAY',
+          },
       ],
       'sequence': (before['sequence'] as num) + 1,
     });
@@ -162,6 +180,11 @@ class _EditSheetState extends State<_EditSheet> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final style = TextStyle(fontSize: 16, color: p.text);
+    final base = reminderBase({
+      'dtstart': _start,
+      'due': _due,
+      'allDay': _allDay,
+    });
     return SheetFrame(
       title: Text(t('完整編輯')),
       actions: [
@@ -206,7 +229,10 @@ class _EditSheetState extends State<_EditSheet> {
           runSpacing: 8,
           children: [
             // 待辦上已經從清單刪掉的標籤也列出來，才不會一存檔就消失
-            for (final label in {...app.store.labels, ...widget.todo.categories})
+            for (final label in {
+              ...app.store.labels,
+              ...widget.todo.categories,
+            })
               PillChip(
                 t(label),
                 selected: _categories.contains(label),
@@ -276,30 +302,28 @@ class _EditSheetState extends State<_EditSheet> {
         ),
         FieldLabel(t('提醒')),
         if (_alarms.isNotEmpty)
+          for (final MapEntry(key: trigger, value: isAlarm)
+              in _alarms.entries.toList())
+            ReminderRow(
+              label: alarmLabel(trigger, base),
+              isAlarm: isAlarm,
+              onChanged: (value) => setState(() => _alarms[trigger] = value),
+              onDelete: () => setState(() => _alarms.remove(trigger)),
+            ),
+        if (_alarms.isNotEmpty && base == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final trigger in _alarms)
-                  PillChip(
-                    '${alarmLabel(trigger)}  ×',
-                    selected: true,
-                    onTap: () => setState(() => _alarms.remove(trigger)),
-                  ),
-              ],
-            ),
+            child: Hint(t('先設定開始時間或截止日，提醒才會生效。')),
           ),
         _Dropdown<String?>(
           value: null,
           items: {
             null: t('+ 新增提醒'),
             for (final trigger in alarmLabels.keys)
-              if (!_alarms.contains(trigger)) trigger: alarmLabel(trigger),
+              if (!_alarms.containsKey(trigger)) trigger: alarmLabel(trigger),
           },
           onChanged: (value) {
-            if (value != null) setState(() => _alarms.add(value));
+            if (value != null) setState(() => _alarms[value] = false);
           },
         ),
       ],

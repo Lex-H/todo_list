@@ -14,6 +14,9 @@ import 'data/cloud_sync.dart';
 import 'firebase_options.dart';
 import 'services/auth.dart';
 import 'services/google_desktop.dart';
+import 'services/reminders_android.dart';
+import 'services/reminders_windows.dart';
+import 'ui/alarm_page.dart';
 import 'ui/auth_page.dart';
 import 'ui/home.dart';
 import 'ui/onboarding.dart';
@@ -36,13 +39,20 @@ Future<void> main() async {
   final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
   final desktop = windows ? DesktopGoogle() : null;
   if (!kIsWeb && !windows) {
-    await GoogleSignIn.instance.initialize(serverClientId: googleServerClientId);
+    await GoogleSignIn.instance.initialize(
+      serverClientId: googleServerClientId,
+    );
   }
   app = AppState(
     prefs: prefs,
     i18n: i18n,
     auth: FirebaseAuthService(FirebaseAuth.instance, desktop: desktop),
     calendarAccess: desktop,
+    reminderBackend: kIsWeb
+        ? null
+        : windows
+        ? WindowsReminders(i18n)
+        : AndroidReminders(i18n),
     sync: (store) => CloudSync(FirebaseFirestore.instance, store),
   );
   runApp(const StarwishApp());
@@ -107,7 +117,8 @@ class _StarwishAppState extends State<StarwishApp> {
             ...kMaterialSupportedLanguages.map(Locale.new),
           ],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          builder: (context, child) => ToastHost(child: child!),
+          builder: (context, child) =>
+              AlarmHost(child: ToastHost(child: child!)),
           home: _home(),
         ),
       );

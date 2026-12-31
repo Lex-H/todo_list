@@ -123,27 +123,26 @@ class CloudSync {
       }
     }
 
-    _subscribe(
-      _collection('todos').snapshots(includeMetadataChanges: true),
-      (snapshot) {
-        if (!_synced && snapshot.metadata.isFromCache) return;
-        if (_synced && snapshot.docChanges.isEmpty) return; // 只有連線狀態改變
-        _known = {for (final doc in snapshot.docs) doc.id};
-        final items = [for (final doc in snapshot.docs) doc.data()];
-        if (_synced) {
-          _store.cloudUpdate(items);
-          return;
-        }
-        _synced = true;
-        _fresh = !meta.exists;
-        // 沒有完成標記但已有文件，代表上次轉換到一半：兩邊合併後重做
-        final nothingYet = _fresh && legacy == null && items.isEmpty;
-        _store.initialSync(
-          nothingYet ? null : Schema.mergeNewest(items, legacy ?? const []),
-          fresh: _fresh,
-        );
-      },
-    );
+    _subscribe(_collection('todos').snapshots(includeMetadataChanges: true), (
+      snapshot,
+    ) {
+      if (!_synced && snapshot.metadata.isFromCache) return;
+      if (_synced && snapshot.docChanges.isEmpty) return; // 只有連線狀態改變
+      _known = {for (final doc in snapshot.docs) doc.id};
+      final items = [for (final doc in snapshot.docs) doc.data()];
+      if (_synced) {
+        _store.cloudUpdate(items);
+        return;
+      }
+      _synced = true;
+      _fresh = !meta.exists;
+      // 沒有完成標記但已有文件，代表上次轉換到一半：兩邊合併後重做
+      final nothingYet = _fresh && legacy == null && items.isEmpty;
+      _store.initialSync(
+        nothingYet ? null : Schema.mergeNewest(items, legacy ?? const []),
+        fresh: _fresh,
+      );
+    });
   }
 
   void _scheduleSave() {
@@ -180,9 +179,8 @@ class CloudSync {
       for (var i = 0; i < work.length; i += _batchSize) {
         final batch = _db.batch();
         final sent = <String, String>{};
-        for (final MapEntry(key: id, value: change) in work.skip(i).take(
-          _batchSize,
-        )) {
+        for (final MapEntry(key: id, value: change)
+            in work.skip(i).take(_batchSize)) {
           final key = Schema.docId(id);
           final ref = _collection('todos').doc(key);
           final fields = (change['fields'] as List?)?.cast<String>();

@@ -118,9 +118,7 @@ class _DetailSheet extends StatelessWidget {
         pair(
           field(
             t('提醒'),
-            todo.alarms.isEmpty
-                ? ''
-                : t('{n} 個提醒', {'n': todo.alarms.length}),
+            todo.alarms.isEmpty ? '' : t('{n} 個提醒', {'n': todo.alarms.length}),
           ),
           field(t('隱私'), t(visibilityLabels[visibility] ?? visibility)),
         ),

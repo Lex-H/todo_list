@@ -5,8 +5,29 @@
 #include "flutter_window.h"
 #include "utils.h"
 
+// "星願清單"
+constexpr const wchar_t kTitle[] = L"\u661F\u9858\u6E05\u55AE";
+
+// 已經開著時，把那個視窗叫到最前面。鬧鐘響時由工作排程器打開第二次，也走這裡
+void ShowRunningWindow() {
+  HWND window = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", kTitle);
+  if (window == nullptr) return;
+  if (::IsIconic(window)) ::ShowWindow(window, SW_RESTORE);
+  const UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW;
+  ::SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags);
+  ::SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+  ::SetForegroundWindow(window);
+}
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // 只開一個，兩個程式同時寫同一份資料會互相蓋掉
+  ::CreateMutexW(nullptr, FALSE, L"LexH.Starwish.Running");
+  if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+    ShowRunningWindow();
+    return EXIT_SUCCESS;
+  }
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
@@ -27,7 +48,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1120, 760);
-  if (!window.Create(L"\u661F\u9858\u6E05\u55AE", origin, size)) {
+  if (!window.Create(kTitle, origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

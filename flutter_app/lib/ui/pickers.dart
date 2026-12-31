@@ -153,7 +153,9 @@ class ChoiceTile extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? p.accent.withValues(alpha: 0.15) : Colors.transparent,
+          color: selected
+              ? p.accent.withValues(alpha: 0.15)
+              : Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
             side: BorderSide(color: selected ? p.accent : p.border),

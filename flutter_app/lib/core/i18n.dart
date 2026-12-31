@@ -129,7 +129,9 @@ class I18n {
 
   String t(String key, [Map<String, Object?>? params]) {
     var text = _strings[lang]?[key] ?? key;
-    params?.forEach((name, value) => text = text.replaceAll('{$name}', '$value'));
+    params?.forEach(
+      (name, value) => text = text.replaceAll('{$name}', '$value'),
+    );
     return text;
   }
 }

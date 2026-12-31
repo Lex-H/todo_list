@@ -22,7 +22,9 @@ const googleServerClientId =
 /// Windows 的 Google 登入要用「電腦版應用程式」的 OAuth 用戶端。
 /// Google 規定電腦版也要附 secret，但因為會隨程式發佈，並不當成機密；打包時用
 /// --dart-define 帶入，不寫進 Git。
-const googleDesktopClientId = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_ID');
+const googleDesktopClientId = String.fromEnvironment(
+  'GOOGLE_DESKTOP_CLIENT_ID',
+);
 const googleDesktopClientSecret = String.fromEnvironment(
   'GOOGLE_DESKTOP_CLIENT_SECRET',
 );

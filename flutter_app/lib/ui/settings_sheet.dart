@@ -11,6 +11,7 @@ import '../data/transfer.dart';
 import '../services/settings.dart';
 import '../services/sound.dart';
 import 'pickers.dart';
+import 'reminder_sheet.dart';
 import 'profile_sheet.dart';
 import 'theme.dart';
 import 'toast_host.dart';
@@ -19,12 +20,7 @@ import 'widgets.dart';
 Future<void> showSettings(BuildContext context) =>
     showSheet<void>(context, (_) => const SettingsSheet());
 
-const _tracks = {
-  'off': '關閉音樂',
-  'night': '星夜',
-  'morning': '晨光',
-  'rain': '雨聲',
-};
+const _tracks = {'off': '關閉音樂', 'night': '星夜', 'morning': '晨光', 'rain': '雨聲'};
 
 class SettingsSheet extends StatefulWidget {
   const SettingsSheet({super.key});
@@ -173,6 +169,13 @@ class _SettingsSheetState extends State<SettingsSheet> {
         _Section(t('切換 AI 角色'), const [CharacterPicker()]),
         _Section(t('UI 外觀'), const [ThemePicker()]),
         _music(context),
+        if (app.reminders.supported)
+          _Section(null, [
+            SecondaryButton(
+              t('提醒與鬧鐘'),
+              onPressed: () => showReminderSettings(context),
+            ),
+          ]),
         _apiKey(context),
         _labels(context),
         _googleCalendar(context),

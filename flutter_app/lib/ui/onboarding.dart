@@ -43,12 +43,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
         const CharacterPicker(),
         t('下一步 →'),
       ),
-      _ => (
-        t('選擇 UI 外觀'),
-        t('之後可在設定中更換。'),
-        const ThemePicker(),
-        t('開始使用 ✦'),
-      ),
+      _ => (t('選擇 UI 外觀'), t('之後可在設定中更換。'), const ThemePicker(), t('開始使用 ✦')),
     };
     return Scaffold(
       body: SafeArea(

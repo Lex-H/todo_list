@@ -17,7 +17,11 @@ class ProfilePhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final fallback = Icon(Icons.person_outline, color: p.muted, size: size * 0.6);
+    final fallback = Icon(
+      Icons.person_outline,
+      color: p.muted,
+      size: size * 0.6,
+    );
     return Container(
       width: size,
       height: size,

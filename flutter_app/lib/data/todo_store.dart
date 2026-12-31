@@ -123,11 +123,7 @@ class TodoStore extends ChangeNotifier {
 
   List<Todo> _starterTodos() => [
     Schema.migrate({'id': 1, 'text': _i18n.t('歡迎使用星願清單')}),
-    Schema.migrate({
-      'id': 2,
-      'text': _i18n.t('點擊核取方塊完成任務'),
-      'completed': true,
-    }),
+    Schema.migrate({'id': 2, 'text': _i18n.t('點擊核取方塊完成任務'), 'completed': true}),
   ];
 
   /// 還沒改過歡迎範例的人換語言時，範例跟著換
@@ -226,7 +222,10 @@ class TodoStore extends ChangeNotifier {
       for (final root in roots)
         if (view == TodoView.labels
             ? root.categories.contains(activeLabel)
-            : root.bucket == view.name) ...[root, ...?children[root.id]],
+            : root.bucket == view.name) ...[
+          root,
+          ...?children[root.id],
+        ],
     ];
   }
 

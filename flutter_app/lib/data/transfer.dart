@@ -7,8 +7,8 @@ import 'todo_store.dart';
 
 /// 匯出、匯入，檔案格式和網頁版相同，兩邊可以互相匯入。
 
-String exportJson(TodoStore store) =>
-    const JsonEncoder.withIndent('  ').convert({
+String exportJson(TodoStore store) => const JsonEncoder.withIndent('  ')
+    .convert({
       'version': Schema.version,
       'exportedAt': nowIso(),
       'todos': store.todos,
@@ -49,9 +49,8 @@ String _toIcalTime(String iso) =>
     iso.replaceAll(RegExp(r'\.\d+'), '').replaceAll(RegExp('[-:]'), '');
 
 String? _fromIcalTime(String? text) {
-  final match = RegExp(
-    r'^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?',
-  ).firstMatch(text ?? '');
+  final match = RegExp(r'^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?')
+      .firstMatch(text ?? '');
   if (match == null) return null;
   final date = '${match[1]}-${match[2]}-${match[3]}';
   if (match[4] == null) return date;
@@ -103,7 +102,9 @@ String exportIcal(List<Todo> todos) {
     text('DESCRIPTION', item['description']);
     text('LOCATION', item['location']);
     if (item['due'] != null) {
-      lines.add('DUE;VALUE=DATE:${(item['due'] as String).replaceAll('-', '')}');
+      lines.add(
+        'DUE;VALUE=DATE:${(item['due'] as String).replaceAll('-', '')}',
+      );
     }
     time('DTSTART', item['dtstart']);
     time('DTEND', item['dtend']);
@@ -115,11 +116,11 @@ String exportIcal(List<Todo> todos) {
     }
     if (item['rrule'] != null) lines.add('RRULE:${item['rrule']}');
     time('COMPLETED', item['completedAt']);
-    for (final trigger in item.alarms) {
+    for (final alarm in (item['valarm'] as List).cast<Map>()) {
       lines.addAll([
         'BEGIN:VALARM',
-        'TRIGGER:$trigger',
-        'ACTION:DISPLAY',
+        'TRIGGER:${alarm['trigger']}',
+        'ACTION:${alarm['action'] == 'AUDIO' ? 'AUDIO' : 'DISPLAY'}',
         'END:VALARM',
       ]);
     }
@@ -130,7 +131,8 @@ String exportIcal(List<Todo> todos) {
 }
 
 List<Todo> parseIcal(String text) => [
-  for (final block in text.split(RegExp('BEGIN:VTODO', caseSensitive: false)).skip(1))
+  for (final block
+      in text.split(RegExp('BEGIN:VTODO', caseSensitive: false)).skip(1))
     ?_parseBlock(block.split(RegExp('END:VTODO', caseSensitive: false)).first),
 ];
 
@@ -138,7 +140,8 @@ Todo? _parseBlock(String block) {
   final fields = <String, String>{};
   final alarms = <Map<String, String>>[];
   var inAlarm = false;
-  for (final line in block.replaceAll(RegExp(r'\r?\n[ \t]'), '').split(RegExp(r'\r?\n'))) {
+  for (final line
+      in block.replaceAll(RegExp(r'\r?\n[ \t]'), '').split(RegExp(r'\r?\n'))) {
     final separator = line.indexOf(':');
     if (separator < 1) continue;
     final key = line.substring(0, separator).split(';').first.toUpperCase();
@@ -148,6 +151,9 @@ Todo? _parseBlock(String block) {
     if (inAlarm) {
       // 提醒裡的 DESCRIPTION 等欄位不能蓋掉待辦本身的
       if (key == 'TRIGGER') alarms.add({'trigger': value, 'action': 'DISPLAY'});
+      if (key == 'ACTION' && value == 'AUDIO') {
+        alarms.lastOrNull?['action'] = 'AUDIO';
+      }
       continue;
     }
     fields[key] = value;
@@ -169,7 +175,9 @@ Todo? _parseBlock(String block) {
     'priority': int.tryParse(fields['PRIORITY'] ?? ''),
     'percentComplete': int.tryParse(fields['PERCENT-COMPLETE'] ?? ''),
     'categories': [
-      for (final part in (fields['CATEGORIES'] ?? '').split(RegExp(r'(?<!\\),')))
+      for (final part in (fields['CATEGORIES'] ?? '').split(
+        RegExp(r'(?<!\\),'),
+      ))
         if (part.trim().isNotEmpty) _unescape(part.trim()),
     ],
     'rrule': fields['RRULE'],

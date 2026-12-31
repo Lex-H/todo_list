@@ -12,6 +12,7 @@ import 'services/auth.dart';
 import 'services/chat.dart';
 import 'services/gcal.dart';
 import 'services/gemini.dart';
+import 'services/reminders.dart';
 import 'services/settings.dart';
 import 'services/sound.dart';
 import 'services/toasts.dart';
@@ -26,6 +27,7 @@ class AppState with WidgetsBindingObserver {
     http.Client? httpClient,
     VoiceRecorder? recorder,
     CalendarAccess? calendarAccess,
+    ReminderBackend? reminderBackend,
     bool soundEnabled = true,
   }) : settings = Settings(prefs),
        store = TodoStore(prefs, i18n) {
@@ -48,12 +50,15 @@ class AppState with WidgetsBindingObserver {
       client: httpClient,
       whenSynced: this.sync?.whenSynced,
     );
+    reminders = Reminders(
+      prefs,
+      store,
+      reminderBackend,
+      playRingtone: sound.ring,
+    )..addListener(() => sound.setState(ringing: reminders.ringing.isNotEmpty));
     auth.addListener(_onAuthChanged);
     WidgetsBinding.instance.addObserver(this);
-    _dailyTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _onTick(),
-    );
+    _dailyTimer = Timer.periodic(const Duration(minutes: 1), (_) => _onTick());
     _onAuthChanged();
   }
 
@@ -68,6 +73,7 @@ class AppState with WidgetsBindingObserver {
   late final Sound sound;
   late final Chat chat;
   late final GoogleCalendar gcal;
+  late final Reminders reminders;
   late final Timer _dailyTimer;
   bool _foreground = true;
   String? _uid;
@@ -94,6 +100,7 @@ class AppState with WidgetsBindingObserver {
   void _onTick() {
     if (!_foreground) return;
     today.value = localDate(DateTime.now());
+    reminders.sync(); // 換時區或電腦剛睡醒時重新對時
     unawaited(gcal.checkDaily());
   }
 
@@ -119,6 +126,7 @@ class AppState with WidgetsBindingObserver {
   void dispose() {
     _dailyTimer.cancel();
     auth.removeListener(_onAuthChanged);
+    reminders.dispose();
     WidgetsBinding.instance.removeObserver(this);
     sync?.stop();
     toasts.clear();

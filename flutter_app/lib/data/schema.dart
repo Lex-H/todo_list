@@ -322,17 +322,15 @@ class Schema {
       }
       final winning = [
         for (final field in fields)
-          if (_later(at, '${changedAt[field] ?? changedAt['all'] ?? ''}')) field,
+          if (_later(at, '${changedAt[field] ?? changedAt['all'] ?? ''}'))
+            field,
       ];
       if (winning.isEmpty) {
         pending.remove(id);
         continue;
       }
       entry['fields'] = winning;
-      merged[id] = {
-        ...cloud,
-        for (final field in winning) field: mine![field],
-      };
+      merged[id] = {...cloud, for (final field in winning) field: mine![field]};
     }
     return merged.values.toList();
   }
@@ -361,9 +359,11 @@ extension TodoFields on Todo {
   String get description => this['description'] as String;
   bool get completed => this['completed'] as bool;
   String get bucket => this['timeBucket'] as String;
-  String? get parentId => this['parentId'] == null ? null : '${this['parentId']}';
+  String? get parentId =>
+      this['parentId'] == null ? null : '${this['parentId']}';
   List<String> get categories => (this['categories'] as List).cast<String>();
   List<String> get alarms => [
-    for (final alarm in this['valarm'] as List) (alarm as Map)['trigger'] as String,
+    for (final alarm in this['valarm'] as List)
+      (alarm as Map)['trigger'] as String,
   ];
 }

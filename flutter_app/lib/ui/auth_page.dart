@@ -143,9 +143,7 @@ class _AuthPageState extends State<AuthPage> {
         _password,
         secret: true,
         last: !_register,
-        hints: [
-          _register ? AutofillHints.newPassword : AutofillHints.password,
-        ],
+        hints: [_register ? AutofillHints.newPassword : AutofillHints.password],
       ),
       if (_register)
         _field(
@@ -196,7 +194,9 @@ class _AuthPageState extends State<AuthPage> {
           foregroundColor: p.text,
           side: BorderSide(color: p.border),
           minimumSize: const Size(0, 44),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
         onPressed: _busy ? null : () => _run(app.auth.signInWithGoogle),
         icon: const GoogleLogo(),

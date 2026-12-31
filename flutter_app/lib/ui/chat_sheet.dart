@@ -75,10 +75,7 @@ class _ChatSheet extends StatelessWidget {
                 onTap: chat.busy ? null : chat.toggleRecording,
               ),
               if (chat.canRetryVoice)
-                TextButton(
-                  onPressed: chat.retryVoice,
-                  child: Text(t('重試語音')),
-                ),
+                TextButton(onPressed: chat.retryVoice, child: Text(t('重試語音'))),
               if (chat.speaking)
                 TextButton(
                   onPressed: () => chat.stopVoice(byUser: true),

@@ -27,6 +27,8 @@ class Sound {
   bool _signedIn = false;
   bool _foreground = true;
   bool _chatting = false;
+  bool _ringing = false;
+  AudioPlayer? _ringer;
   Future<void> _queue = Future.value();
 
   void play(Sfx sfx) {
@@ -46,11 +48,33 @@ class Sound {
     }
   }
 
-  /// 登入畫面、App 在背景、語音對話時不播放音樂
-  void setState({bool? signedIn, bool? foreground, bool? chatting}) {
+  /// 重複播放鬧鐘音樂；null 為停止
+  void ring(String? ringtone) {
+    if (!enabled) return;
+    unawaited(() async {
+      try {
+        final player = _ringer ??= AudioPlayer();
+        await player.stop();
+        if (ringtone == null) return;
+        await player.setReleaseMode(ReleaseMode.loop);
+        await player.play(AssetSource('audio/$ringtone.ogg'), volume: 1);
+      } catch (error) {
+        debugPrint('[sound] 鬧鐘音樂無法播放：$error');
+      }
+    }());
+  }
+
+  /// 登入畫面、App 在背景、語音對話或鬧鐘響時不播放音樂
+  void setState({
+    bool? signedIn,
+    bool? foreground,
+    bool? chatting,
+    bool? ringing,
+  }) {
     _signedIn = signedIn ?? _signedIn;
     _foreground = foreground ?? _foreground;
     _chatting = chatting ?? _chatting;
+    _ringing = ringing ?? _ringing;
     update();
   }
 
@@ -64,7 +88,7 @@ class Sound {
 
   Future<void> _apply() async {
     final track = _settings.track;
-    if (track == 'off' || !_signedIn || !_foreground || _chatting) {
+    if (track == 'off' || !_signedIn || !_foreground || _chatting || _ringing) {
       await _music?.pause();
       return;
     }
