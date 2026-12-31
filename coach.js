@@ -557,8 +557,9 @@ Diary: ${JSON.stringify(diary)}`;
     const privacy = el('p', { className: 'co-muted' });
     const page = el('section', { className: 'co-page', hidden: true, 'data-no-i18n': '' },
         el('div', { className: 'co-head' }, title, chipPlace),
-        el('div', { className: 'co-hero' }, heroImage, heroLine),
-        todayCard, talkCard, reviewCard, privacy);
+        el('div', { className: 'fit-flow', 'data-fit-key': 'coach' },
+            el('div', { className: 'co-hero' }, heroImage, heroLine),
+            todayCard, talkCard, reviewCard, privacy));
     window.StarwishGame.addChip(chipPlace);
 
     function renderHero(picks) {
@@ -660,6 +661,9 @@ Diary: ${JSON.stringify(diary)}`;
             inputRow(t('輸入你的回答…'), answer, t('送出')), status);
         else children.push(status, !talkBusy && button('primary-button', t('再試一次'), () => makePlan()));
         talkCard.replaceChildren(...children.filter(Boolean));
+        // 手機版分頁：有新的問題或草稿時翻到那一頁（fit.js）
+        const here = talkCard.querySelector(talk.draft ? '.co-draft' : '.co-input') || status;
+        here.dataset.fitHere = `${talk.messages.length}:${!!talk.draft}`;
         log.scrollTop = log.scrollHeight;
         if (typing) {
             const input = talkCard.querySelector('[data-coach-input]');

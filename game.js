@@ -280,7 +280,7 @@
         const skies = plans.flatMap(plan => plan.stages.map(stage => constellation(plan, stage))).filter(Boolean);
         const achieved = goals.filter(goal => goal.status === 'done').sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt)));
         const scroll = panel.querySelector('.settings-scroll')?.scrollTop || 0;
-        panel.replaceChildren(top(panel, t('星星與等級')), el('div', { className: 'settings-scroll gm-body' },
+        panel.replaceChildren(top(panel, t('星星與等級')), el('div', { className: 'settings-scroll gm-body fit-flow', 'data-fit-key': 'stars' },
             el('div', { className: 'gm-hero' },
                 el('img', { src: avatar, alt: '' }),
                 el('div', {}, el('strong', {}, t('等級 {n}', { n: level })), el('p', {}, t(lines[days.has(dateKey(today)) ? 'going' : 'idle'])))),

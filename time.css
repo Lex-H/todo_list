@@ -43,7 +43,7 @@ body.page-time .mobile-main { display: none; }
 .tt-arrow { width: 36px; height: 36px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg); font-size: 20px; cursor: pointer; }
 .tt-total { margin-left: auto; color: var(--accent-gold); font-size: 14px; }
 
-.tt-page .tt-track { position: relative; }
+.tt-page .tt-track { --h: 48px; position: relative; }
 .tt-hour { position: absolute; left: 0; right: 0; height: 48px; border-top: 1px solid var(--border-color); color: var(--text-muted); font-size: 11px; }
 .tt-block { position: absolute; left: 46px; right: 0; overflow: hidden; padding: 1px 8px; border: 0; border-left: 4px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 28%, var(--card-bg)); font-size: 12px; text-align: left; cursor: pointer; }
 .tt-now { position: absolute; left: 40px; right: 0; border-top: 2px solid var(--accent-gold); }

@@ -476,7 +476,7 @@
             ? [el('p', { class: 'empty-state' }, t('讀取中…'))]
             : goal ? goalDetail(goal) : openGoalId === 'none' ? goalDetail(null) : goalList();
 
-        const page = el('div', { class: 'plans-page', 'data-no-i18n': '' }, ...content);
+        const page = el('div', { class: 'plans-page fit-flow', 'data-fit-key': `plans-${openGoalId || 'list'}`, 'data-no-i18n': '' }, ...content);
         visibleContainer().append(page);
         page.querySelectorAll('[data-plan-input]').forEach(input => {
             input.value = drafts.get(input.dataset.planInput) || '';

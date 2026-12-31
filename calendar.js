@@ -473,7 +473,10 @@
             if (state.mode === 'month') parts.push(monthGrid(from, to, days));
             if (state.mode === 'week') parts.push(weekList(from, days));
             parts.push(dayPanel(days));
-            root.replaceChildren(...parts);
+            const flow = el('div', 'fit-flow');
+            flow.dataset.fitKey = `cal-${state.mode}`;
+            flow.append(...parts.slice(1));
+            root.replaceChildren(parts[0], flow);
             if (caret !== null) {
                 const input = root.querySelector('.cal-add input');
                 input.focus({ preventScroll: true });

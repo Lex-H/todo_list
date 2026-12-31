@@ -296,18 +296,21 @@ Time log:\n${JSON.stringify(source.spent)}`;
     const links = el('div', { className: 'dy-links' });
     const page = el('section', { className: 'dy-page', hidden: true },
         el('div', { className: 'dy-head' }, title, exportButton),
+        el('div', { className: 'fit-flow', 'data-fit-key': 'diary' },
         el('div', { className: 'dy-card' },
             el('div', { className: 'dy-monthbar' }, button('dy-arrow', '‹', () => moveMonth(-1), { 'aria-label': '<' }), monthLabel, nextMonth, todayButton),
             grid),
         el('div', { className: 'dy-card' }, dayLabel, moodRow, textarea, help, tagRow, actions, statusLine),
         ideaBox,
         el('label', { className: 'dy-auto' }, autoInput, autoText),
-        privacy, links);
+        privacy, links));
 
+    let picks = 0;
     function select(date) {
         flush();
         stopVoice();
         day = date;
+        dayLabel.dataset.fitHere = `${date}:${++picks}`; // 手機版分頁：翻到寫日記的那一頁（fit.js）
         month = date.slice(0, 7);
         status = '';
         render();

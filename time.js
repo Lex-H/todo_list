@@ -401,18 +401,19 @@
 
     function timelineView() {
         const next = addDays(day, 1);
-        const track = el('div', { className: 'tt-track', style: `height:${24 * HOUR_PX}px` });
-        for (let h = 0; h < 24; h++) track.append(el('div', { className: 'tt-hour', style: `top:${h * HOUR_PX}px` }, `${pad(h)}:00`));
+        const track = el('div', { className: 'tt-track', style: `height:calc(var(--h) * 24)` });
+        for (let h = 0; h < 24; h++) track.append(el('div', { className: 'tt-hour', style: `top:calc(var(--h) * ${h})` }, `${pad(h)}:00`));
         inDay().forEach(e => {
             const cat = category(e.category);
             const s = Math.max(startMs(e), day), f = Math.min(endMs(e), next);
-            const height = Math.max(20, (f - s) / MIN * HOUR_PX / 60 - 2);
+            const hours = (f - s) / MIN / 60;
+            const height = Math.max(20, hours * HOUR_PX - 2); // 只用來決定放不放得下第二行
             const label = todoOf(e.todoId)?.summary || e.note;
             track.append(button('tt-block', [el('b', {}, `${cat.icon} ${cat.name}`), ` ${clock(startMs(e))}–${e.end ? clock(endMs(e)) : ''}`,
                 height >= 36 && label && el('div', {}, label)], () => openEntry(e),
-            { style: `--c:${cat.color};top:${(s - day) / MIN * HOUR_PX / 60}px;height:${height}px` }));
+            { style: `--c:${cat.color};top:calc(var(--h) * ${(s - day) / MIN / 60});height:max(var(--block-min, 20px), calc(var(--h) * ${hours} - 2px))` }));
         });
-        if (day === startOfDay(Date.now())) track.append(el('div', { className: 'tt-now', style: `top:${(Date.now() - day) / MIN * HOUR_PX / 60}px` }));
+        if (day === startOfDay(Date.now())) track.append(el('div', { className: 'tt-now', style: `top:calc(var(--h) * ${(Date.now() - day) / MIN / 60})` }));
         return [dateBar(), track];
     }
 
@@ -515,9 +516,9 @@
                 button(tab === key ? 'on' : '', tx(label), () => {
                     tab = key;
                     render();
-                    if (key === 'timeline') page.querySelector(day === startOfDay(Date.now()) ? '.tt-now' : '.tt-hour:nth-child(8)')?.scrollIntoView({ block: 'center' });
+                    if (key === 'timeline' && window.matchMedia('(min-width: 1024px)').matches) page.querySelector(day === startOfDay(Date.now()) ? '.tt-now' : '.tt-hour:nth-child(8)')?.scrollIntoView({ block: 'center' });
                 }))),
-            ...views[tab]().flat().filter(Boolean));
+            el('div', { className: `fit-flow${tab === 'timeline' ? ' tt-fill' : ''}`, 'data-fit-key': `time-${tab}` }, ...views[tab]().flat().filter(Boolean)));
         page.scrollTop = scroll;
         if (focused) {
             const input = document.getElementById(focused.id);
