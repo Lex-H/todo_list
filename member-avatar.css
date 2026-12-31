@@ -1,0 +1,14 @@
+/* === 會員動態頭像 === */
+.member-avatar { display: block; flex: 0 0 auto; width: 64px; height: 64px; padding: 0; overflow: hidden; border-radius: 50%; border: 2px solid var(--accent-gold); background: #2b2d45; }
+.member-avatar canvas { display: block; width: 100%; height: 100%; }
+.header-avatar { margin-left: auto; cursor: pointer; }
+.header-avatar[hidden] { display: none; }
+.pc-header { display: flex; align-items: center; gap: 16px; }
+.profile-header .member-avatar { width: 72px; height: 72px; }
+.account-login-row .member-avatar { width: 48px; height: 48px; }
+.member-avatar-choices { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.member-avatar-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 2px solid transparent; border-radius: 14px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.member-avatar-choice[aria-pressed="true"] { border-color: var(--accent-gold); color: var(--text-main); }
+.member-avatar-choice[hidden] { display: none; }
+.member-avatar-choice .member-avatar, .member-avatar-choice img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.settings-section.member-avatar-section { border-top: 0; }
