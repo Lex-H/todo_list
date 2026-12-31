@@ -1,0 +1,131 @@
+/* === 手機版新頁面不捲動：內容超過一屏就分頁（fit.js）。桌面版不受影響 === */
+.fit-pager { display: none; }
+
+@media (min-width: 1024px) {
+    div.fit-flow:not(.plans-page):not(.gm-body) { display: contents; }
+}
+
+@media (max-width: 1023px) {
+    body.fit-on { overflow: hidden; }
+    body.fit-on #mobile-ui { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+    body.fit-on #mobile-ui .mobile-header { display: none; }
+    body.fit-on #mobile-ui { width: 100%; min-width: 0; }
+    body.fit-on #mobile-ui > :not(.mobile-account):not(.view-popup) { min-width: 0; max-width: 100%; }
+    body.fit-on #mobile-ui .mobile-footer { flex: 0 0 auto; }
+    /* 浮動按鈕改成橫排，和分頁鈕共用最下面一條 */
+    body.fit-on .mobile-account { flex-direction: row; }
+
+    /* 時間、日記、教練頁 */
+    body.fit-on #mobile-ui .tt-page:not([hidden]),
+    body.fit-on #mobile-ui .dy-page:not([hidden]),
+    body.fit-on #mobile-ui .co-page:not([hidden]) { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; gap: 8px; padding: 10px 14px 8px; overflow: hidden; }
+    /* 日曆、計畫頁（畫在清單的位置） */
+    body.fit-on.calendar-open:not([class*="page-"]) #mobile-ui .mobile-main,
+    body.fit-on.view-plans:not([class*="page-"]) #mobile-ui .mobile-main { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; padding: 10px 14px 8px; overflow: hidden; }
+    body.fit-on.calendar-open:not([class*="page-"]) #mobile-ui .mobile-main > :not(.calendar-view):not(.fit-pager),
+    body.fit-on.view-plans:not([class*="page-"]) #mobile-ui .mobile-main > :not(.plans-page):not(.fit-pager) { display: none; }
+    body.fit-on #mobile-ui .calendar-view:not(:empty) { flex: 1 1 0; min-height: 0; gap: 8px; padding-bottom: 0; }
+
+    /* 一欄一頁：超出的內容排到右邊的下一欄 */
+    :is(#mobile-ui, .gm-dialog) .fit-flow { display: block; flex: 1 1 0; min-width: 0; min-height: 0; column-count: 1; column-gap: 32px; column-fill: auto; overflow: hidden; }
+    :is(#mobile-ui, .gm-dialog) .fit-flow > * { margin-bottom: 8px; }
+    :is(#mobile-ui, .gm-dialog) .fit-flow > .fit-pager { display: none; }
+    :is(#mobile-ui, .gm-dialog) .fit-pager { display: flex; flex: 0 0 60px; align-items: center; gap: 10px; min-height: 60px; }
+    .fit-pager button { width: 44px; height: 44px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg); color: var(--text-main); font-size: 22px; cursor: pointer; }
+    .fit-pager button:disabled { opacity: .3; }
+    .fit-pager span { min-width: 3.5em; color: var(--text-muted); font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+    .fit-pager.single > * { visibility: hidden; }
+
+    /* 不從中間切開的元件 */
+    :is(#mobile-ui, .gm-dialog) .fit-flow :is(.tt-hero, .tt-grid, .tt-datebar, .tt-row, .tt-pie-card, .tt-bars, .tt-todo-total, .cal-month, .cal-week, .cal-add, .todo-item, .cal-entry,
+        .dy-moods, .dy-text, .dy-actions, .dy-ideas label, .plan-card, .plan-summary, .plan-row, .label-add-row, .co-hero, .co-stats, .co-change, .co-task, .co-field, .co-input, .chat-bubble, .dy-grid, .empty-state) { break-inside: avoid; }
+    :is(#mobile-ui, .gm-dialog) .fit-flow :is(h3, h4, legend, .plan-row, .dy-monthbar, .cal-day-title) { break-after: avoid; }
+    /* 需要跨頁的大區塊改成一般排版才切得開 */
+    :is(#mobile-ui, .gm-dialog) .fit-flow :is(.tt-list, .cal-day, .plan-grid, .plan-block, .plan-stage, .plan-stage .todo-list, .dy-card, .co-card:not([hidden]), .co-draft, .co-review, .co-log, .co-stage) { display: block; }
+    :is(#mobile-ui, .gm-dialog) .fit-flow :is(.tt-list, .cal-day, .plan-grid, .plan-block, .plan-stage, .plan-stage .todo-list, .dy-card, .co-card, .co-draft, .co-review, .co-log, .co-stage) > * { margin-bottom: 8px; }
+    :is(#mobile-ui, .gm-dialog) .fit-flow .todo-list { overflow: visible; }
+
+    /* 分欄裡的 grid 會讓 Chrome 排版卡死（時間頁切到日記頁），改成 inline-grid 就不會 */
+    #mobile-ui .fit-flow :is(.dy-grid, .cal-month, .tt-grid) { display: inline-grid; width: 100%; }
+
+    /* 星星與等級視窗 */
+    .gm-dialog:not(.gm-card-dialog)[open] { height: 88vh; height: 88dvh; }
+    .gm-dialog .gm-body.fit-flow { display: block; overflow: hidden; }
+    .gm-dialog .fit-flow :is(.gm-hero, .gm-week, .gm-sky, .gm-mini, .gm-row) { break-inside: avoid; }
+    .gm-dialog .fit-flow :is(.gm-skies, .gm-cards) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    /* 時間頁 */
+    #mobile-ui .tt-head h2 { font-size: 18px; }
+    #mobile-ui .tt-tabs { position: static; }
+    #mobile-ui .tt-datebar { flex-wrap: wrap; row-gap: 2px; }
+    #mobile-ui .tt-date { min-width: 0; }
+    #mobile-ui .tt-hero { gap: 6px; padding: 10px; }
+    #mobile-ui .tt-orbit { width: 124px; height: 124px; }
+    #mobile-ui .tt-running .tt-orbit::after { animation-name: tt-orbit-small; }
+    #mobile-ui .tt-big { font-size: 26px; }
+    #mobile-ui .tt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    #mobile-ui .tt-tile { gap: 0; padding: 6px 2px; font-size: 12px; }
+    #mobile-ui .tt-tile-icon { font-size: 20px; }
+    #mobile-ui .tt-link { padding: 2px 6px; }
+    #mobile-ui .tt-pie { width: 120px; height: 120px; }
+    #mobile-ui .tt-pie span { width: 88px; height: 88px; }
+    #mobile-ui .tt-legend { min-width: 150px; font-size: 12px; }
+    #mobile-ui .tt-legend div { padding: 1px 0; }
+    #mobile-ui .tt-bars { height: 110px; }
+    /* 時間軸：24 小時壓進一屏 */
+    :is(#mobile-ui, .gm-dialog) .fit-flow.tt-fill { display: flex; flex-direction: column; }
+    #mobile-ui .tt-fill .tt-track { --h: calc(100% / 24); --block-min: 14px; height: auto !important; flex: 1 1 0; min-height: 0; margin: 6px 0 0; }
+    #mobile-ui .tt-fill .tt-hour { line-height: 1; font-size: 10px; }
+    #mobile-ui .tt-fill .tt-block { padding: 0 6px; font-size: 11px; line-height: 14px; white-space: nowrap; }
+    #mobile-ui .tt-fill .tt-block div { display: none; }
+
+    /* 日曆頁 */
+    #mobile-ui .cal-toolbar { gap: 6px; }
+    #mobile-ui .cal-btn { min-height: 34px; padding: 3px 9px; }
+    #mobile-ui .cal-title { min-width: 6.5em; font-size: 15px; }
+    #mobile-ui .cal-cell { min-height: 40px; padding: 2px; }
+    #mobile-ui .cal-row { min-height: 44px; }
+    #mobile-ui .cal-week { gap: 3px; }
+    #mobile-ui .cal-column { flex-flow: row nowrap; align-items: center; min-height: 36px; padding: 3px 6px; overflow: hidden; }
+    #mobile-ui .cal-column .cal-date { flex: 0 0 4.5em; }
+    #mobile-ui .cal-column .cal-chip { flex: 0 1 auto; min-width: 0; flex-direction: row; gap: 4px; white-space: nowrap; }
+
+    /* 日記頁 */
+    #mobile-ui .dy-card { padding: 10px; }
+    #mobile-ui .dy-day { min-height: 36px; padding: 1px 0; }
+    #mobile-ui .dy-text { height: 28vh; height: 28dvh; min-height: 90px; resize: none; }
+    #mobile-ui .dy-moods button { width: 36px; height: 36px; font-size: 20px; }
+
+    /* 寫日記的卡片自己一頁，月曆一頁 */
+    #mobile-ui .dy-page .fit-flow > .dy-card:nth-child(2) { break-before: column; }
+
+    /* 計畫頁 */
+    #mobile-ui .plans-page { padding-bottom: 0; column-gap: 32px; }
+    #mobile-ui .plan-card { display: flex; width: 100%; gap: 4px; padding: 10px 12px; }
+    #mobile-ui .plan-block { padding: 10px; }
+    #mobile-ui .backup-actions { break-inside: avoid; }
+
+    /* 教練頁：今天、訂目標、週檢討各自從新的一頁開始 */
+    :is(#mobile-ui, .gm-dialog) .fit-flow .co-card:not([hidden]) ~ .co-card:not([hidden]) { break-before: column; }
+    #mobile-ui .co-log { max-height: none; overflow: visible; }
+    #mobile-ui .co-card > .primary-button, #mobile-ui .co-card > .secondary-button { display: block; }
+}
+
+@keyframes tt-orbit-small { from { transform: rotate(0) translateY(-62px) rotate(0); } to { transform: rotate(360deg) translateY(-62px) rotate(-360deg); } }
+
+/* 較矮的手機再縮一點 */
+@media (max-width: 1023px) and (max-height: 720px) {
+    #mobile-ui .tt-orbit { width: auto; height: auto; border: 0; }
+    #mobile-ui .tt-hero { gap: 2px; padding: 6px; }
+    #mobile-ui .tt-hero .tt-input { padding: 5px 10px; }
+    #mobile-ui .tt-tile { padding: 2px; }
+    #mobile-ui .tt-tile-icon { font-size: 17px; }
+    .plan-dialog-body textarea { min-height: 0; height: 2.8em; }
+    .tt-sheet .tt-field { margin-bottom: 4px; }
+    .tt-sheet .tt-field .tt-input { padding: 6px 10px; }
+    .tt-sheet textarea.tt-input { height: 2.8em; }
+    #mobile-ui .tt-big { font-size: 20px; }
+    #mobile-ui .tt-running .tt-orbit::after { display: none; }
+    #mobile-ui .cal-cell { min-height: 32px; }
+    #mobile-ui .dy-day { min-height: 30px; }
+}

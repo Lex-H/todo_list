@@ -8,15 +8,42 @@
     <script src="branch-config.js"></script>
     <script>document.title = '星願清單 ' + BRANCH_LABEL;</script>
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="time.css">
+    <link rel="stylesheet" href="diary.css">
+    <link rel="stylesheet" href="plans.css">
+    <link rel="stylesheet" href="calendar.css">
+    <link rel="stylesheet" href="game.css">
+    <link rel="stylesheet" href="coach.css">
+    <link rel="stylesheet" href="fit.css">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/avatar-cat.png">
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
     <script defer src="i18n.js"></script>
+    <script defer src="data.js"></script>
+    <script defer src="calendar.js"></script>
     <script defer src="firebase.js"></script>
+    <script defer src="age.js"></script>
+    <script defer src="ai-quota.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="ai.js"></script>
+    <script defer src="time.js"></script>
+    <script defer src="diary-i18n.js"></script>
+    <script defer src="diary.js"></script>
     <script defer src="bgm.js"></script>
+    <script defer src="plans-i18n.js"></script>
+    <script defer src="plans.js"></script>
     <script async src="https://accounts.google.com/gsi/client"></script>
     <script defer src="gcal.js"></script>
+    <script defer src="reminders.js"></script>
+    <script defer src="game-i18n.js"></script>
+    <script defer src="fx.js"></script>
+    <script defer src="game.js"></script>
+    <script defer src="coach-i18n.js"></script>
+    <script defer src="coach.js"></script>
+    <script defer src="fit.js"></script>
 </head>
 <body class="auth-locked">
     <div id="desktop-ui">
@@ -42,6 +69,10 @@
                     <button class="pc-nav-item pc-nav-view" type="button" data-view="other">
                         <span class="nav-symbol" aria-hidden="true">○</span>
                         <span class="pc-nav-text">其他</span>
+                    </button>
+                    <button class="pc-nav-item pc-nav-view" type="button" data-view="calendar">
+                        <span class="nav-symbol" aria-hidden="true">▦</span>
+                        <span class="pc-nav-text">日曆</span>
                     </button>
                     <button class="pc-nav-item pc-nav-view" type="button" data-view="labels">
                         <span class="nav-symbol" aria-hidden="true">⊞</span>
@@ -96,6 +127,7 @@
             <button class="view-popup-item" type="button" data-view="week">◈ 本周</button>
             <button class="view-popup-item" type="button" data-view="month">◇ 本月</button>
             <button class="view-popup-item" type="button" data-view="other">○ 其他</button>
+            <button class="view-popup-item" type="button" data-view="calendar">▦ 日曆</button>
             <button class="view-popup-item" type="button" data-view="labels">⊞ 標籤</button>
         </div>
         <div class="mobile-account">
@@ -170,6 +202,26 @@
                 用 Google 帳號繼續
             </button>
         </div>
+    </dialog>
+
+    <!-- 18 歲以上年齡確認 -->
+    <dialog class="app-dialog age-dialog" data-age-dialog>
+        <form data-age-form novalidate>
+            <h2>年齡確認</h2>
+            <p class="dialog-description">請填寫你的出生日期。只用來確認年齡，不會儲存。</p>
+            <div class="age-fields">
+                <label>出生年<select class="edit-field-input" data-age-year><option value="">-</option></select></label>
+                <label>出生月<select class="edit-field-input" data-age-month><option value="">-</option></select></label>
+                <label>出生日<select class="edit-field-input" data-age-day><option value="">-</option></select></label>
+            </div>
+            <p class="auth-error" data-age-error role="alert" hidden>請選擇完整且正確的日期。</p>
+            <div class="dialog-actions"><button type="submit" class="primary-button">確認年齡</button></div>
+        </form>
+        <div data-age-underage hidden>
+            <h2>年齡確認</h2>
+            <p class="dialog-description">很抱歉，本服務僅限 18 歲以上使用。</p>
+        </div>
+        <button type="button" class="secondary-button age-logout" data-age-logout>登出</button>
     </dialog>
 
     <!-- 會員資料 Dialog -->
@@ -262,6 +314,26 @@
                 </div>
                 <label class="bgm-volume"><span>音量</span><input type="range" min="0" max="100" step="1" value="50" data-bgm-volume></label>
                 <p class="dialog-hint">語音對話或離開頁面時會自動暫停。</p>
+            </div>
+            <div class="settings-section settings-reminders">
+                <div class="field-label" style="margin-top:0">提醒通知</div>
+                <label class="checkbox-label"><input type="checkbox" data-alarm-toggle> App 開著時響鈴鬧鐘</label>
+                <label class="field-label" for="default-lead">預設提醒時間</label>
+                <select id="default-lead" class="edit-field-select" data-default-lead>
+                    <option value="off">不要提醒</option>
+                    <option value="0">事件當下</option>
+                    <option value="15">15 分鐘前</option>
+                    <option value="30">30 分鐘前</option>
+                    <option value="60">1 小時前</option>
+                    <option value="120">2 小時前</option>
+                    <option value="180">3 小時前</option>
+                    <option value="1440">1 天前</option>
+                </select>
+                <p class="dialog-hint">只有日期的待辦會在前一天晚上 8:00 提醒。</p>
+                <div class="fs-status-row">
+                    <span data-push-status></span>
+                    <button type="button" class="secondary-button" data-push-toggle hidden></button>
+                </div>
             </div>
             <p class="dialog-description">填入自己的 Gemini API Key，或留空使用每日免費額度。</p>
             <label class="field-label" for="api-key-input">Gemini API Key（選填）</label>
@@ -395,6 +467,7 @@
                 <label class="bucket-option"><input type="radio" name="timeBucket" value="month"> 本月</label>
                 <label class="bucket-option"><input type="radio" name="timeBucket" value="other"> 其他</label>
             </div>
+            <p class="bucket-hint" data-bucket-hint hidden>有日期的任務會依日期自動歸類。</p>
 
             <div class="field-label">主題標籤</div>
             <div id="edit-categories" class="edit-categories"></div>
@@ -446,7 +519,14 @@
                 <option value="-PT30M">30 分鐘前</option>
                 <option value="-PT60M">1 小時前</option>
                 <option value="-PT1440M">1 天前</option>
+                <option value="custom">自訂時間…</option>
             </select>
+            <div class="alarm-custom" data-alarm-custom hidden>
+                <input type="datetime-local" class="edit-field-input" data-alarm-custom-time aria-label="自訂提醒時間">
+                <button type="button" class="secondary-button" data-alarm-custom-add>加入</button>
+            </div>
+            <p class="dialog-hint" data-alarm-message role="status" hidden></p>
+            <p class="dialog-hint">提醒需要「開始時間」或「截止日期」；只有日期時以上午 9:00 計算。</p>
         </div>
         <div class="dialog-actions">
             <button type="button" class="secondary-button" data-edit-cancel>取消</button>
@@ -528,6 +608,23 @@
         <div class="chat-controls"><button type="button" class="voice-avatar-control" data-record aria-label="開始錄音"><img src="assets/avatar-girl.png" alt=""><span>點擊頭像開始錄音</span></button><div class="voice-actions"><button type="button" class="secondary-button" data-stop-voice hidden>停止語音</button><button type="button" class="secondary-button" data-retry-voice hidden>重試語音</button></div></div>
     </dialog>
 
+    <dialog class="app-dialog ad-reward-dialog" data-ad-reward-dialog>
+        <div class="dialog-top">
+            <h2>今日額度已用完</h2>
+            <button type="button" class="dialog-close" data-close-ad-dialog aria-label="關閉">×</button>
+        </div>
+        <div class="dialog-body">
+            <p data-ad-usage-text class="dialog-description"></p>
+            <p data-ad-offer class="dialog-description"></p>
+            <p class="dialog-hint">也可以在設定中填入自己的 Gemini API Key，就不受次數限制。</p>
+            <p data-ad-result class="dialog-hint" role="status"></p>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="secondary-button" data-close-ad-dialog>取消</button>
+            <button type="button" class="primary-button" data-watch-ad disabled>即將推出</button>
+        </div>
+    </dialog>
+
     <!-- Pro 訂閱 Dialog -->
     <dialog class="app-dialog pro-dialog" data-pro-dialog>
         <form method="dialog" class="dialog-top"><h2>星願 Pro <span class="pro-badge">PRO</span></h2><button class="dialog-close" aria-label="關閉">×</button></form>
@@ -535,10 +632,10 @@
             <div class="pro-tiers">
                 <div class="pro-tier-card">
                     <div class="tier-header"><span class="tier-name">免費版</span><span class="tier-price">永久免費</span></div>
-                    <ul class="tier-features"><li>無限任務</li><li>AI 語音對話每日 3 次</li><li>含廣告</li></ul>
+                    <ul class="tier-features"><li>無限任務</li><li data-quota-free>AI 語音對話每日 5 次</li><li>含廣告</li></ul>
                 </div>
                 <div class="pro-tier-card">
-                    <div class="tier-header"><span class="tier-name">看廣告換額度</span><span class="tier-price">免費</span></div>
+                    <div class="tier-header"><span class="tier-name">看廣告換額度</span><span class="tier-price" data-quota-ad-price>即將推出</span></div>
                     <ul class="tier-features"><li>觀看廣告，換取 3 次 AI 語音額度</li></ul>
                 </div>
                 <div class="pro-tier-card tier-pro">
@@ -559,6 +656,14 @@
                     </div>
                 </form>
             </div>
+        </div>
+    </dialog>
+    <dialog class="app-dialog alarm-dialog" data-alarm-dialog role="alertdialog">
+        <div class="dialog-top"><h2>⏰ 提醒時間到</h2></div>
+        <ul class="alarm-list" data-alarm-list data-no-i18n></ul>
+        <div class="dialog-actions">
+            <button type="button" class="secondary-button" data-alarm-snooze>10 分鐘後再提醒</button>
+            <button type="button" class="primary-button" data-alarm-stop>停止響鈴</button>
         </div>
     </dialog>
     <div class="ad-toast" id="ad-toast" hidden>

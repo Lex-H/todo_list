@@ -3,6 +3,8 @@ const admin = require('firebase-admin');
 
 admin.initializeApp();
 
+Object.assign(exports, require('./reminders'));
+
 // main 分支：true；merge 到 launch/private 時改為 false（同 IS_LAUNCH 慣例）
 const IS_DEV = true;
 
@@ -21,6 +23,7 @@ const ALLOWED_ORIGINS = [
 
 const ALLOWED_MODELS = [
     'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',         // 教練拆解目標
     'gemini-3.8-flash-tts'
 ];
 
@@ -42,7 +45,7 @@ function setCorsHeaders(req, res) {
 }
 
 exports.geminiProxy = onRequest(
-    { secrets: ['GEMINI_API_KEY'], region: 'asia-east1' },
+    { secrets: ['GEMINI_API_KEY'], region: 'asia-east1', timeoutSeconds: 120 },
     async (req, res) => {
         setCorsHeaders(req, res);
 

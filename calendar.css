@@ -1,0 +1,63 @@
+/* === 日曆頁（calendar.js） === */
+body.calendar-open [data-todo-list],
+body.calendar-open .desktop-add-form { display: none; }
+.view-popup:not([hidden]) .view-popup-item:nth-child(7) { animation-delay: 180ms; }
+
+.calendar-view { display: flex; flex-direction: column; gap: 12px; }
+.calendar-view:empty { display: none; }
+.cal-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.cal-nav, .cal-modes { display: flex; align-items: center; gap: 6px; }
+.cal-title { min-width: 8em; font-size: 17px; text-align: center; }
+.cal-btn { min-width: 36px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.cal-btn:hover { background: var(--hover-bg); color: var(--text-main); }
+.cal-btn.active { border-color: var(--accent-gold); background: #dfb36b22; color: var(--accent-gold); }
+.cal-connect { align-self: flex-start; }
+.cal-error { color: #ff7777; font-size: 13px; }
+
+.cal-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cal-weekday { padding: 2px 0; color: var(--text-muted); font-size: 12px; text-align: center; }
+.cal-cell, .cal-column { display: flex; flex-direction: column; gap: 3px; min-width: 0; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg); cursor: pointer; }
+.cal-cell { min-height: 74px; padding: 4px; }
+.cal-cell.outside { opacity: .45; }
+.cal-date { align-self: flex-start; min-width: 24px; padding: 1px 5px; border: 0; border-radius: 12px; background: transparent; color: var(--text-muted); font-size: 13px; cursor: pointer; }
+.today > .cal-date { background: var(--accent-gold); color: #17120a; font-weight: 700; }
+.cal-cell.selected, .cal-column.selected { border-color: var(--accent-gold); }
+.cal-drop { outline: 2px dashed var(--accent-gold); outline-offset: -2px; }
+.cal-more { color: var(--text-muted); font-size: 11px; }
+
+.cal-chip { display: flex; gap: 4px; overflow: hidden; padding: 1px 5px; border-left: 3px solid var(--accent-gold); border-radius: 5px; background: #dfb36b22; font-size: 12px; line-height: 1.5; white-space: nowrap; }
+.cal-chip-title { overflow: hidden; text-overflow: ellipsis; }
+.cal-chip-time { color: var(--accent-gold); font-variant-numeric: tabular-nums; }
+.cal-chip.cal-due { border-left-color: #e07a7a; background: #e07a7a22; }
+.cal-chip.cal-google { border-left: 3px dashed #6c9ee8; background: #6c9ee822; }
+.cal-chip.done { opacity: .5; text-decoration: line-through; }
+.cal-draggable { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cal-draggable.cal-chip, .cal-draggable.cal-row { cursor: grab; }
+.cal-dragging { opacity: .4; }
+.cal-ghost { position: fixed; z-index: 50; max-width: 220px; overflow: hidden; padding: 6px 12px; border: 1px solid var(--accent-gold); border-radius: 10px; background: var(--card-bg); box-shadow: 0 8px 24px #0008; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; transform: translate(-50%, -130%); }
+
+.cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cal-column { min-height: 220px; padding: 6px 4px; }
+.cal-column .cal-chip { white-space: normal; flex-direction: column; gap: 0; }
+
+.cal-day { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.cal-day-title { font-size: 15px; }
+.cal-row { min-height: 52px; padding: 8px 12px; }
+.cal-open { border: 0; padding: 0; background: transparent; text-align: left; cursor: pointer; }
+.cal-source { flex: 0 0 auto; padding: 1px 8px; border: 1px dashed #6c9ee8; border-radius: 10px; color: #6c9ee8; font-size: 11px; }
+.cal-entry { display: flex; gap: 12px; padding: 8px 12px; border: 1px dashed var(--border-color); border-radius: 10px; }
+.bucket-hint { margin-top: 6px; color: var(--text-muted); font-size: 12px; }
+
+@media (max-width: 1023px) {
+    .calendar-view { padding-bottom: 150px; } /* 讓開右下角的浮動按鈕 */
+    .cal-cell { min-height: 52px; align-items: center; flex-flow: row wrap; justify-content: center; align-content: flex-start; }
+    .cal-cell .cal-date { align-self: center; flex-basis: 100%; }
+    /* 手機的月格子太窄，只顯示圓點，內容看下方清單 */
+    .cal-cell .cal-chip { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: var(--accent-gold); font-size: 0; }
+    .cal-cell .cal-chip > * { display: none; }
+    .cal-cell .cal-chip.cal-due { background: #e07a7a; }
+    .cal-cell .cal-chip.cal-google { background: #6c9ee8; }
+    .cal-cell .cal-chip { pointer-events: none; }
+    .cal-week { grid-template-columns: 1fr; }
+    .cal-column { min-height: 0; }
+}
