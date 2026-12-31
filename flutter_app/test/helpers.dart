@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:starwish/app_state.dart';
 import 'package:starwish/core/i18n.dart';
+import 'package:starwish/services/age_gate.dart';
 import 'package:starwish/services/auth.dart';
 import 'package:starwish/services/chat.dart';
 import 'package:starwish/services/gcal.dart';
@@ -53,6 +54,16 @@ class FakeAuth extends Auth {
   Future<String?> idToken() async => 'token';
 }
 
+class FakeAgeRecords implements AgeRecords {
+  FakeAgeRecords({this.all = false});
+  final bool all; // 一般測試：當作每個帳號都確認過
+  final confirmed = <String>{};
+  @override
+  Future<bool> isConfirmed(String uid) async => all || confirmed.contains(uid);
+  @override
+  Future<void> confirm(String uid) async => confirmed.add(uid);
+}
+
 class FakeRecorder implements VoiceRecorder {
   bool allowed = true;
   int started = 0;
@@ -90,6 +101,7 @@ Future<AppState> createApp({
   VoiceRecorder? recorder,
   CalendarAccess? calendar,
   ReminderBackend? reminders,
+  AgeRecords? ageRecords,
 }) async {
   SharedPreferences.setMockInitialValues({
     'sw_lang': lang,
@@ -104,6 +116,7 @@ Future<AppState> createApp({
     i18n: I18n(prefs, json),
     auth: auth ?? FakeAuth(const Profile(uid: 'u1', name: 'Test User')),
     httpClient: client,
+    ageRecords: ageRecords ?? FakeAgeRecords(all: true),
     recorder: recorder ?? FakeRecorder(),
     calendarAccess: calendar ?? FakeCalendar(),
     reminderBackend: reminders,

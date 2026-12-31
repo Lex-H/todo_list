@@ -8,6 +8,7 @@ import 'core/i18n.dart';
 import 'core/util.dart';
 import 'data/cloud_sync.dart';
 import 'data/todo_store.dart';
+import 'services/age_gate.dart';
 import 'services/auth.dart';
 import 'services/chat.dart';
 import 'services/gcal.dart';
@@ -23,6 +24,7 @@ class AppState with WidgetsBindingObserver {
     required SharedPreferences prefs,
     required this.i18n,
     required this.auth,
+    required AgeRecords ageRecords,
     CloudSync Function(TodoStore store)? sync,
     http.Client? httpClient,
     VoiceRecorder? recorder,
@@ -30,7 +32,8 @@ class AppState with WidgetsBindingObserver {
     ReminderBackend? reminderBackend,
     bool soundEnabled = true,
   }) : settings = Settings(prefs),
-       store = TodoStore(prefs, i18n) {
+       store = TodoStore(prefs, i18n),
+       age = AgeGate(prefs, ageRecords) {
     this.sync = sync?.call(store);
     sound = Sound(settings, enabled: soundEnabled);
     chat = Chat(
@@ -65,6 +68,7 @@ class AppState with WidgetsBindingObserver {
   final I18n i18n;
   final Auth auth;
   final Settings settings;
+  final AgeGate age;
   final TodoStore store;
   final Toasts toasts = Toasts();
   late final language = ValueNotifier(i18n.lang);
@@ -83,6 +87,7 @@ class AppState with WidgetsBindingObserver {
     final uid = auth.profile?.uid;
     if (uid == _uid && (uid != null || store.owner == null)) return;
     _uid = uid;
+    age.setUser(uid);
     sync?.stop();
     toasts.clear();
     if (uid == null) {
