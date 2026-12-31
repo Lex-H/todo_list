@@ -14,6 +14,7 @@
     <script defer src="i18n.js"></script>
     <script defer src="firebase.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="bgm.js"></script>
 </head>
 <body class="auth-locked">
     <div id="desktop-ui">
@@ -248,6 +249,17 @@
                     <button class="theme-pick-btn" data-theme="light"   aria-pressed="false"><div class="theme-preview theme-preview-light"></div><span>白天</span></button>
                     <button class="theme-pick-btn" data-theme="healing" aria-pressed="false"><div class="theme-preview theme-preview-healing"></div><span>療愈風</span></button>
                 </div>
+            </div>
+            <div class="settings-section settings-bgm">
+                <div class="field-label" style="margin-top:0">背景音樂</div>
+                <div class="bgm-picker" data-bgm-picker role="group" aria-label="背景音樂">
+                    <button type="button" class="bgm-btn" data-bgm="off"     aria-pressed="false">關閉音樂</button>
+                    <button type="button" class="bgm-btn" data-bgm="night"   aria-pressed="true">星夜</button>
+                    <button type="button" class="bgm-btn" data-bgm="morning" aria-pressed="false">晨光</button>
+                    <button type="button" class="bgm-btn" data-bgm="rain"    aria-pressed="false">雨聲</button>
+                </div>
+                <label class="bgm-volume"><span>音量</span><input type="range" min="0" max="100" step="1" value="50" data-bgm-volume></label>
+                <p class="dialog-hint">語音對話或離開頁面時會自動暫停。</p>
             </div>
             <p class="dialog-description">填入自己的 Gemini API Key，或留空使用每日免費額度。</p>
             <label class="field-label" for="api-key-input">Gemini API Key（選填）</label>
