@@ -1,0 +1,78 @@
+/* === AI 教練頁（coach.js） === */
+body.page-coach .pc-main-content > :not(.co-page),
+body.page-coach .mobile-header,
+body.page-coach .mobile-main { display: none; }
+
+.co-page { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 24px 40px 40px; }
+.co-page[hidden] { display: none; }
+.co-page > * { flex: 0 0 auto; }
+#mobile-ui .co-page { padding: 16px 15px 180px; overflow: visible; }
+.co-head, .co-row { display: flex; align-items: center; gap: 10px; }
+.co-head { justify-content: space-between; }
+.co-row h3 { flex: 1; }
+.co-hero { display: flex; align-items: center; gap: 14px; }
+.co-hero img { flex: 0 0 auto; width: 64px; height: 64px; border: 2px solid var(--accent-gold); border-radius: 50%; object-fit: cover; }
+.co-hero p { padding: 12px 16px; border: 1px solid var(--border-color); border-radius: 16px; border-bottom-left-radius: 4px; background: var(--card-bg); line-height: 1.5; }
+.co-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--border-color); border-radius: 16px; background: var(--card-bg); }
+.co-card[hidden] { display: none; }
+.co-card h3 { font-size: 16px; }
+.co-card > .primary-button, .co-card > .secondary-button { align-self: flex-start; }
+.co-card button:disabled { opacity: .5; cursor: default; }
+.co-muted { color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+.co-muted:empty { display: none; }
+.co-warn { color: var(--accent-gold); font-weight: 650; }
+.co-link { padding: 6px; border: 0; background: transparent; color: var(--text-muted); font-size: 13px; cursor: pointer; white-space: nowrap; }
+.co-link:hover { color: var(--text-main); }
+.co-help { padding: 10px 12px; border: 1px solid var(--accent-gold); border-radius: 10px; font-size: 14px; }
+.co-help a { color: var(--accent-gold); font-weight: 700; }
+
+.co-pick { background: var(--bg-color); }
+.co-pick-text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 0; border: 0; background: transparent; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.co-pick-text small { color: var(--text-muted); font-size: 12px; }
+
+.co-log { display: flex; flex-direction: column; gap: 10px; max-height: 320px; overflow-y: auto; }
+.co-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.co-chip-button { padding: 8px 14px; border: 1px solid var(--accent-gold); border-radius: 999px; background: transparent; color: var(--accent-gold); cursor: pointer; }
+.co-chips .edit-field-input { width: auto; }
+.co-input { display: flex; flex-wrap: wrap; gap: 8px; }
+.co-input textarea { flex: 1 1 100%; resize: vertical; }
+.co-input .primary-button { margin-left: auto; }
+.co-listening { border: 1px solid #ff7777; color: #ff7777; }
+
+.co-draft { display: flex; flex-direction: column; gap: 12px; }
+.co-field { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; color: var(--text-muted); font-size: 13px; }
+.co-pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.co-pair > :first-child { flex: 3 1 240px; }
+.co-pair > :last-child { flex: 1 1 150px; }
+.co-stage { display: flex; min-width: 0; flex-direction: column; gap: 8px; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--border-color); border-radius: 12px; }
+.co-stage legend { padding: 0 6px; color: var(--accent-gold); }
+.co-stage > .edit-field-input { font-weight: 700; }
+.co-task { display: grid; grid-template-columns: 20px minmax(0, 1fr) 150px 96px; align-items: center; gap: 8px; }
+.co-task.off > :not(input[type="checkbox"]) { opacity: .4; }
+.co-task input[type="checkbox"], .co-change input { width: 18px; height: 18px; accent-color: var(--accent-gold); cursor: pointer; }
+.co-task .edit-field-input { width: 100%; padding: 8px 10px; font-size: 14px; }
+.co-minutes { display: flex; align-items: center; gap: 4px; color: var(--text-muted); font-size: 13px; }
+
+.co-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.co-stats div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 12px; }
+.co-stats strong { color: var(--accent-gold); font-size: 19px; font-variant-numeric: tabular-nums; }
+.co-stats small { color: var(--text-muted); }
+.co-review { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.co-wins { margin: 0; padding-left: 4px; list-style: none; line-height: 1.7; }
+.co-wins li::before { content: '★ '; color: var(--accent-gold); }
+.co-change { display: flex; gap: 10px; overflow-wrap: anywhere; cursor: pointer; }
+.co-change input { flex: 0 0 auto; margin-top: 2px; }
+.co-change small { display: block; color: var(--text-muted); }
+.co-change.applied { opacity: .6; cursor: default; }
+
+/* 設定頁：每天固定的提醒 */
+.daily-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.daily-row .checkbox-label { margin-top: 0; }
+.daily-row input[type="time"] { flex: 0 0 auto; width: auto; }
+.daily-row input[type="time"]:disabled { opacity: .45; }
+
+@media (max-width: 640px) {
+    .co-task { grid-template-columns: 20px minmax(0, 1fr) 84px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color); }
+    .co-task > :nth-child(2) { grid-column: 2 / 4; }
+    .co-task > :nth-child(3) { grid-column: 2; }
+}

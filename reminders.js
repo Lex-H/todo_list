@@ -2,6 +2,8 @@
 // 只讀取待辦現有欄位（valarm / dtstart / due / allDay / completed），不改資料結構。
 // 提醒時間在裝置上換算成絕對時間後寫到 pushSchedules/{uid}，Cloud Function 到點發送推播，
 // 因此伺服器不需要知道使用者的時區。
+// 每天固定的提醒（教練的三件事、寫日記）也排進同一份排程，一次排好接下來 7 天，每次打開 App 會重算；
+// 超過 7 天沒打開就不再打擾。
 (function () {
     const DATE_ONLY_HOUR = '09:00';        // 只有日期的待辦，以當天這個時間為基準
     const RING_WINDOW = 10 * 60 * 1000;    // 超過這段時間的舊提醒不再響鈴
@@ -41,6 +43,79 @@
             }
         }
         return items.sort((a, b) => a.at - b.at);
+    }
+
+    // --- 每天固定的提醒 ---
+    // 開關和時間存在帳號的 prefs.daily = { coach: { on, time }, diary: { on, time } }
+    const DAILY_DAYS = 7;
+    const DAILY = {
+        coach: {
+            time: '08:00', label: '每天早上提醒今天最該做的三件事', title: '今天最該做的三件事',
+            // 沒有計畫、或那天的都做完了就不提醒
+            body: date => window.StarwishCoach?.picksFor(date).filter(todo => !todo.completed)
+                .map((todo, i) => `${i + 1}. ${todo.summary.slice(0, 80)}`).join('\n'),
+        },
+        diary: {
+            time: '21:30', label: '每天晚上提醒寫日記', title: '今天過得怎麼樣？',
+            body: date => (window.StarwishDiary?.hasEntry(date) ? '' : t('花一分鐘寫下今天的日記吧。')),
+        },
+    };
+    let daily = {};
+    let dailyCache = { at: 0, items: [] };
+    const dailyPref = name => ({ on: false, time: DAILY[name].time, ...daily[name] });
+
+    function dailyItems(now) {
+        if (now - dailyCache.at < 5000) return dailyCache.items; // 主迴圈每秒執行，不用每次重算
+        const items = [];
+        const today = new Date(now);
+        for (const [name, { title, body }] of Object.entries(DAILY)) {
+            const { on, time } = dailyPref(name);
+            if (!on) continue;
+            const [hour, minute] = time.split(':').map(Number);
+            for (let i = 0; i < DAILY_DAYS; i++) {
+                const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i, hour, minute);
+                if (day.getTime() <= now - KEEP_PAST) continue;
+                const date = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+                const text = body(date);
+                if (text) items.push({ todoId: `daily:${name}:${date}`, at: day.getTime(), title: t(title), body: text });
+            }
+        }
+        dailyCache = { at: now, items };
+        return items;
+    }
+
+    const dailyBox = document.createElement('div');
+    dailyBox.dataset.noI18n = '';
+    document.querySelector('.settings-reminders').append(dailyBox);
+    function renderDaily() {
+        const hint = document.createElement('p');
+        hint.className = 'dialog-hint';
+        hint.textContent = t('這兩項用推播通知，要先開啟推播才收得到。');
+        dailyBox.replaceChildren(...Object.entries(DAILY).map(([name, { label }]) => {
+            const { on, time } = dailyPref(name);
+            const row = document.createElement('div');
+            row.className = 'daily-row';
+            const text = document.createElement('label');
+            text.className = 'checkbox-label';
+            const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: on });
+            box.dataset.daily = name;
+            text.append(box, ` ${t(label)}`);
+            const clock = Object.assign(document.createElement('input'), { type: 'time', value: time, className: 'edit-field-input', disabled: !on });
+            clock.setAttribute('aria-label', t(label));
+            const save = () => {
+                daily = { ...daily, [name]: { on: box.checked, time: clock.value || DAILY[name].time } };
+                dailyCache.at = 0;
+                clock.disabled = !box.checked;
+                cloud().savePrefs({ daily }).catch(err => {
+                    console.warn('[提醒] 設定儲存失敗：', err.message);
+                    message = '提醒設定儲存失敗，請稍後再試。';
+                });
+            };
+            box.addEventListener('change', save);
+            clock.addEventListener('change', save);
+            row.append(text, clock);
+            return row;
+        }), hint);
     }
 
     const keyOf = item => `${item.todoId}|${item.at}`;
@@ -163,7 +238,8 @@
             listening = true;
             // 分頁在前景時 FCM 不會自動顯示通知；響鈴關閉時補上一則
             messaging.onMessage(({ data }) => {
-                if (localStorage.getItem(ALARM_OFF_KEY) !== '1' || !data) return;
+                if (!data) return;
+                if (localStorage.getItem(ALARM_OFF_KEY) !== '1' && !data.tag.startsWith('daily:')) return;
                 registration.showNotification(data.title, { body: data.body, tag: data.tag, icon: 'assets/avatar-cat.png' });
             });
         }
@@ -237,7 +313,7 @@
     // --- 主迴圈 ---
     function tick() {
         const now = Date.now();
-        const items = schedule(todos, now).slice(0, MAX_ITEMS);
+        const items = [...schedule(todos, now), ...dailyItems(now)].sort((a, b) => a.at - b.at).slice(0, MAX_ITEMS);
         checkAlarm(now);
         renderSettings();
 
@@ -262,8 +338,37 @@
         }
     }
 
+    // --- 點了每天固定的提醒，打開對應的頁面 ---
+    function openPage(page) {
+        if (Object.hasOwn(DAILY, page)) document.querySelector(`.pc-nav-item[data-page="${page}"]`)?.click();
+    }
+    navigator.serviceWorker?.addEventListener('message', event => { if (event.data?.page) openPage(event.data.page); });
+
+    // --- 登入狀態 ---
+    let stopPrefs = null;
+    function watchPrefs(on) {
+        stopPrefs?.();
+        stopPrefs = null;
+        const apply = prefs => { daily = prefs.daily || {}; dailyCache = { at: 0, items: [] }; if (!dailyBox.contains(document.activeElement)) renderDaily(); };
+        apply({});
+        if (on) stopPrefs = cloud().watchPrefs(apply);
+    }
+    const wrap = (name, after) => {
+        const original = window[name];
+        window[name] = (...args) => { original?.(...args); after(); };
+    };
+    wrap('onFirebaseSignedIn', () => {
+        watchPrefs(true);
+        const page = location.hash.slice(1);
+        if (!Object.hasOwn(DAILY, page)) return;
+        history.replaceState(null, '', location.pathname + location.search);
+        openPage(page);
+    });
+    wrap('onFirebaseSignedOut', () => watchPrefs(false));
+    wrap('onLangChange', () => { dailyCache.at = 0; renderDaily(); });
+
     window.StarwishReminders = {
-        schedule,
+        schedule, dailyItems,
         // 登出前移除這台裝置的 token，之後不再收到此帳號的提醒
         async beforeSignOut() {
             stopRinging();
@@ -271,5 +376,6 @@
         },
     };
 
+    renderDaily();
     setInterval(tick, 1000);
 })();

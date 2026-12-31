@@ -235,6 +235,27 @@
         }));
     }
 
+    // 教練確認後的計畫一次存進來。goalId 是現有的目標；沒有就用 goal 新增一個
+    // stages = [{ title, startDate, endDate, tasks: [{ title, due, minutes }] }]
+    function importPlan({ goalId, goal, title, description, stages }) {
+        const created = new Date().toISOString();
+        const id = goalId || newId();
+        if (!goalId) persist(data().save('goals', { id, created, ...goal, status: 'active', completedAt: null, order: nextOrder(goals) }));
+        const plan = {
+            id: newId(), created, goalId: id, title, description, status: 'active', order: nextOrder(plans),
+            stages: stages.map(stage => ({ ...newStage(stage.title), startDate: stage.startDate, endDate: stage.endDate })),
+        };
+        persist(data().save('plans', plan));
+        recordUndo();
+        todos.unshift(...stages.flatMap((stage, i) => stage.tasks.map(task => ({
+            id: newId(), summary: task.title, ...newTodoBase(), timeBucket: 'inbox', categories: [],
+            due: task.due, estimateMinutes: task.minutes, planId: plan.id, stageId: plan.stages[i].id,
+        }))));
+        persistTodos();
+        renderList();
+        return id;
+    }
+
     function addGoal() {
         openForm(t('新增目標'), goalFields(), values => {
             const id = newId();
@@ -413,6 +434,7 @@
                 goal && el('div', { class: 'backup-actions' },
                     button('primary-button', goal.status === 'done' ? t('改回進行中') : t('標記為已達成'), () => toggleGoal(goal)),
                     button('secondary-button', t('編輯目標'), () => editGoal(goal)),
+                    goal.status !== 'done' && button('secondary-button', t('請教練拆解'), () => window.StarwishCoach.start({ goal })),
                     button('secondary-button plan-danger', t('刪除目標'), () => deleteGoal(goal)))),
             ...own.map(planSection),
             goal && button('secondary-button', t('＋ 新增計畫'), () =>
@@ -494,5 +516,9 @@
     wrap('onFirebaseInitialSync', refresh);
     wrap('onLangChange', () => { label(); refresh(); });
 
-    window.StarwishPlans = { open: () => switchView(VIEW) };
+    window.StarwishPlans = {
+        importPlan,
+        // 走選單按鈕，其他開著的頁面才會一起關掉
+        open(goalId) { navButton.click(); openGoalId = goalId || null; refresh(); },
+    };
 })();

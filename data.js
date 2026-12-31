@@ -10,6 +10,8 @@
 //   users/{uid}/diary/{YYYY-MM-DD}    日記，一天一篇
 //   users/{uid}/chats/{YYYY-MM-DD}    和角色的對話，一天一份
 //   users/{uid}/stars/{待辦id}        星星；文件 id 就是待辦 id，所以一筆待辦最多一次
+//   users/{uid}/reviews/{YYYY-MM-DD}  教練的每週檢討，一天最多一份
+//   users/{uid}/data/prefs            跟著帳號走的設定（每天固定的提醒）
 //   users/{uid}/data/meta             資料格式版本
 //   users/{uid}/data/todos            舊格式（全部待辦擠在一份文件），轉換後保留不動
 //   pushSchedules/{uid}               提醒佇列與裝置代碼（由推播功能使用）
@@ -65,6 +67,10 @@
         stars: {
             todoId: value => (value == null ? null : String(value)),
             count: value => num(value) || 1, earnedAt: orNull,
+        },
+        reviews: {
+            date: orNull, message: str, wins: list,
+            changes: list,                                   // 建議的調整，格式見 coach.js；applied 代表已套用
         },
     };
     // 依日期範圍讀取時使用的欄位

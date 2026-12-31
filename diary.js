@@ -2,13 +2,11 @@
 // 日記存在 users/{uid}/diary/{YYYY-MM-DD}，和角色的對話存在 users/{uid}/chats/{YYYY-MM-DD}（見 data.js）。
 // AI 整理讀三種資料：當天對話、當天完成的待辦、當天時間紀錄。用 AI 一次扣 1 次額度（ai-quota.js）。
 (function () {
-    const MODEL = 'gemini-3.5-flash-lite';
     const AUTO_KEY = 'starwish_diary_auto';       // '0' 代表關閉自動補寫
     const CATCHUP_KEY = 'starwish_diary_catchup'; // 'uid:日期'，每天只嘗試一次
     const MOODS = [['happy', '😄', '開心'], ['calm', '😌', '平靜'], ['okay', '😐', '普通'], ['sad', '😢', '難過'],
         ['angry', '😠', '生氣'], ['anxious', '😰', '焦慮'], ['tired', '🥱', '疲累']];
-    // 出現這些字時顯示求助資訊
-    const DISTRESS = /自殺|自杀|想死|不想活|輕生|轻生|自殘|自残|傷害自己|伤害自己|suicid|kill myself|end my life|self.?harm|死にたい|消えたい|자살|죽고 ?싶/i;
+    const { DISTRESS } = window.StarwishAi;
 
     let entries = new Map(); // 日期 → 日記
     let open = false;
@@ -125,20 +123,6 @@
     }
 
     // --- AI ---
-    async function callAi(input) {
-        const key = localStorage.getItem(API_KEY_STORAGE);
-        const body = { model: MODEL, input };
-        const result = key
-            ? await geminiRequest('https://generativelanguage.googleapis.com/v1beta/interactions', key, body)
-            : await geminiProxyRequest(body);
-        // 成功才扣，自己的 API Key 不計
-        if (!key) { StarwishQuota.use(); updateProxyUsageUI(); }
-        const text = result.output_text || result.steps?.flatMap(step => step.content || [])
-            .filter(item => item.type === 'text').map(item => item.text || '').join('');
-        if (!text?.trim()) throw new Error(t('Gemini 沒有回傳文字，請再試一次。'));
-        return text.trim();
-    }
-
     function diaryPrompt(date, source, existing) {
         const language = window.I18N?.LANG_EN_NAMES[getLang()] || 'Traditional Chinese';
         return `You organize a user's diary for ${date}. Write it in first person in ${language}, warm and concise (under 400 words): first what actually happened that day, then one or two gentle, concrete suggestions. Never invent anything that is not in the material below. If the user already wrote something, keep what they said and their tone, and weave the rest around it. If the material suggests the user may be thinking of harming themselves, respond with care and encourage them to reach out to someone they trust or a crisis line.
@@ -170,10 +154,7 @@ Time log:\n${JSON.stringify(source.spent)}`;
             }
             if (!hasAiQuota()) return false;
             onSend?.();
-            const raw = await callAi([{ type: 'text', text: diaryPrompt(date, source, existing) }]);
-            let data;
-            try { data = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()); }
-            catch { throw new Error(t('AI 回傳格式無法辨識，請再試一次。')); }
+            const data = await window.StarwishAi.askJson([{ type: 'text', text: diaryPrompt(date, source, existing) }]);
             const content = typeof data.content === 'string' ? data.content.trim() : '';
             if (!content) throw new Error(t('AI 回傳內容不完整，請再試一次。'));
             if (uid() !== owner) return false;
@@ -223,9 +204,9 @@ Time log:\n${JSON.stringify(source.spent)}`;
         } catch (error) { console.warn('[diary]', error); }
     }
 
-    // 語音聊天用的記憶：過去 30 天的日記
-    function memoryText() {
-        const from = shiftDay(dateKey(new Date()), -29);
+    // 語音聊天和教練用的記憶：最近幾天的日記
+    function memoryText(days = 30) {
+        const from = shiftDay(dateKey(new Date()), 1 - days);
         const blocks = [...entries.values()].filter(e => e.date >= from && e.content.trim())
             .sort((a, b) => a.date.localeCompare(b.date))
             .map(e => `${e.date}\n${clip(e.content.trim(), 400)}`);
@@ -234,7 +215,6 @@ Time log:\n${JSON.stringify(source.spent)}`;
     }
 
     // --- 語音輸入 ---
-    // 優先用瀏覽器內建的語音辨識（不扣次數），不支援才錄音交給 AI 轉文字
     function appendText(date, text) {
         const before = contentOf(date);
         draft = { date, content: before ? `${before}${/\s$/.test(before) ? '' : '\n'}${text}` : text };
@@ -247,64 +227,14 @@ Time log:\n${JSON.stringify(source.spent)}`;
     }
     function startVoice(date) {
         if (voice) { stopVoice(); render(); return; }
-        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (Recognition) listen(Recognition, date);
-        else record(date);
-    }
-    function listen(Recognition, date) {
-        const recognition = new Recognition();
-        recognition.lang = getLang();
-        recognition.continuous = true;
-        recognition.onresult = event => {
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-                if (event.results[i].isFinal) appendText(date, event.results[i][0].transcript.trim());
-            }
-        };
-        const current = { stop: () => recognition.stop() };
-        recognition.onerror = event => {
-            if (event.error === 'aborted' || event.error === 'no-speech') return;
-            status = t('語音辨識失敗：{msg}', { msg: event.error });
-        };
-        recognition.onend = () => { if (voice === current) voice = null; render(); };
-        voice = current;
-        status = '';
-        recognition.start();
-        render();
-    }
-    async function record(date) {
-        if (!localStorage.getItem(API_KEY_STORAGE) && !hasAiQuota()) { showAdDialog(() => record(date)); return; }
         const owner = uid();
-        let stream;
-        try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-        catch { status = t('無法使用麥克風。'); render(); return; }
-        const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(x => MediaRecorder.isTypeSupported(x));
-        const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-        const chunks = [];
-        recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-        recorder.onstop = async () => {
-            stream.getTracks().forEach(track => track.stop());
-            if (uid() !== owner) return;
-            status = t('正在把語音轉成文字…');
-            render();
-            try {
-                const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-                const mime = blob.type.split(';')[0].toLowerCase();
-                const text = await callAi([
-                    { type: 'text', text: 'Transcribe this recording verbatim in the language spoken. Reply with the transcript only, no commentary.' },
-                    { type: 'audio', data: await base64FromBlob(blob), mime_type: mime === 'audio/mp4' ? 'audio/aac' : mime },
-                ]);
-                if (uid() !== owner) return;
-                status = '';
-                appendText(date, text);
-            } catch (error) {
-                status = t('整理失敗：{msg}', { msg: error.message });
-                render();
-            }
-        };
-        const current = { stop: () => { if (recorder.state === 'recording') recorder.stop(); } };
-        voice = current;
         status = '';
-        recorder.start();
+        const current = voice = window.StarwishAi.startVoice({
+            onText: text => { if (uid() === owner) appendText(date, text); },
+            onStatus: message => { if (uid() === owner) { status = message; render(); } },
+            onEnd: () => { if (voice === current) voice = null; render(); },
+            retry: () => startVoice(date),
+        });
         render();
     }
 
@@ -575,5 +505,5 @@ Time log:\n${JSON.stringify(source.spent)}`;
     window.matchMedia('(min-width: 1024px)').addEventListener('change', render);
     window.addEventListener('pagehide', flush);
     labelNav();
-    window.StarwishDiary = { addChat, memoryText };
+    window.StarwishDiary = { addChat, memoryText, hasEntry: date => !!contentOf(date).trim() };
 })();

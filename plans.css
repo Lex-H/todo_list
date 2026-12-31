@@ -1,6 +1,6 @@
 /* === 計畫頁 === */
 body.view-plans [data-todo-list], body.view-plans .desktop-add-form, body.view-plans .label-bar { display: none; }
-body.view-plans .mobile-add-button { visibility: hidden; }
+body.view-plans:not([class*="page-"]) .mobile-add-button { visibility: hidden; }
 .plans-page { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding-bottom: 80px; }
 .plans-page > .full-edit-trigger { align-self: flex-start; }
 .plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }

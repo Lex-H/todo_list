@@ -22,10 +22,14 @@ firebase.messaging().onBackgroundMessage(({ data }) => {
     });
 });
 
+// 每天固定的提醒，tag 是「daily:頁面:日期|時間」，點了直接打開那一頁
 self.addEventListener('notificationclick', event => {
+    const page = /^daily:(\w+):/.exec(event.notification.tag)?.[1];
     event.notification.close();
     event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
         const open = list.find(c => c.url.startsWith(self.registration.scope));
-        return open ? open.focus() : self.clients.openWindow(self.registration.scope);
+        if (!open) return self.clients.openWindow(self.registration.scope + (page ? `#${page}` : ''));
+        if (page) open.postMessage({ page });
+        return open.focus();
     }));
 });

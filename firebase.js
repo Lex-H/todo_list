@@ -238,6 +238,14 @@
         removePushToken(token) {
             return scheduleDoc().set({ tokens: firebase.firestore.FieldValue.arrayRemove(token) }, { merge: true });
         },
+        // 跟著帳號走的設定，回傳取消監聽的函式
+        watchPrefs(onPrefs) {
+            return collection('data').doc('prefs').onSnapshot(doc => onPrefs(doc.data() || {}),
+                error => console.warn('[Firebase] 讀取設定失敗：', error.message));
+        },
+        savePrefs(patch) {
+            return collection('data').doc('prefs').set(patch, { merge: true });
+        },
         signIn() {
             return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
         },

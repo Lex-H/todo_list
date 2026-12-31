@@ -23,6 +23,7 @@ const ALLOWED_ORIGINS = [
 
 const ALLOWED_MODELS = [
     'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',         // 教練拆解目標
     'gemini-3.8-flash-tts'
 ];
 
@@ -44,7 +45,7 @@ function setCorsHeaders(req, res) {
 }
 
 exports.geminiProxy = onRequest(
-    { secrets: ['GEMINI_API_KEY'], region: 'asia-east1' },
+    { secrets: ['GEMINI_API_KEY'], region: 'asia-east1', timeoutSeconds: 120 },
     async (req, res) => {
         setCorsHeaders(req, res);
 

@@ -132,7 +132,10 @@
 
     const stageTodos = (plan, stage) => todos.filter(todo => String(todo.planId) === plan.id && todo.stageId === stage.id);
 
+    // 有計畫時看教練挑的三件事；沒有的話，看清單裡今天的待辦是不是全部做完
     function allDoneToday() {
+        const picks = window.StarwishCoach?.picksFor() || [];
+        if (picks.length === 3 && picks.every(todo => todo.completed)) return true;
         const today = dateKey(new Date());
         const list = todos.filter(todo => todo.parentId === null && todo.summary.trim() && StarwishDates.bucketOf(todo) === 'today');
         return list.every(todo => todo.completed)
@@ -159,7 +162,8 @@
             litStages.add(key);
             celebrate('stage', t('星座點亮：{s}', { s: stage.title }), { count: all.length, seed: stage.id });
         });
-        if (list.some(todo => StarwishDates.bucketOf(todo) === 'today') && allDoneToday() && firstToday('today')) {
+        const picked = new Set((window.StarwishCoach?.picksFor() || []).map(todo => todo.id));
+        if (list.some(todo => picked.has(todo.id) || StarwishDates.bucketOf(todo) === 'today') && allDoneToday() && firstToday('today')) {
             celebrate('today', t('今天的事全部完成！'));
         }
         if (gained.level) celebrate('level', t('升到等級 {n}！', { n: gained.level }));
@@ -196,11 +200,13 @@
     // --- 畫面：標題列的星星計數器 ---
     const flameLevel = days => (days >= 30 ? 4 : days >= 14 ? 3 : days >= 7 ? 2 : days >= 3 ? 1 : 0);
     const flame = days => el('span', { className: `gm-flame gm-flame-${flameLevel(days)}`, 'aria-hidden': 'true' }, '🔥');
-    const chips = ['.pc-header', '.mobile-header'].map(place => {
+    const chips = [];
+    function addChip(place) {
         const chip = el('button', { type: 'button', className: 'gm-chip', hidden: true, 'data-no-i18n': '', onclick: openPanel });
-        document.querySelector(place).append(chip);
-        return chip;
-    });
+        place.append(chip);
+        chips.push(chip);
+    }
+    document.querySelectorAll('.pc-header, .mobile-header').forEach(addChip);
 
     function update() {
         current = measure();
@@ -382,6 +388,8 @@
 
     window.StarwishGame = {
         goalDone, countStreak, levelOf, starsFor,
+        addChip(place) { addChip(place); update(); },   // 在別的頁面也放一個星星計數器
+        line: kind => t(character().lines[kind]),
         stats: () => current && { stars: current.total, level: current.level, streak: current.streak.count },
     };
 })();

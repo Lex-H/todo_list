@@ -23,7 +23,7 @@ async function sendFor(ref, now) {
             tokens: job.tokens,
             data: {
                 title: String(item.title || '星願清單').slice(0, 200),
-                body: '⏰ 星願清單提醒',
+                body: String(item.body || '⏰ 星願清單提醒').slice(0, 500),
                 tag: `${item.todoId}|${item.at}`,
             },
             webpush: { headers: { Urgency: 'high', TTL: '600' } },
