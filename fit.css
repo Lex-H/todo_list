@@ -45,6 +45,9 @@
     :is(#mobile-ui, .gm-dialog) .fit-flow :is(.tt-list, .cal-day, .plan-grid, .plan-block, .plan-stage, .plan-stage .todo-list, .dy-card, .co-card, .co-draft, .co-review, .co-log, .co-stage) > * { margin-bottom: 8px; }
     :is(#mobile-ui, .gm-dialog) .fit-flow .todo-list { overflow: visible; }
 
+    /* 分欄裡的 grid 會讓 Chrome 排版卡死（時間頁切到日記頁），改成 inline-grid 就不會 */
+    #mobile-ui .fit-flow :is(.dy-grid, .cal-month, .tt-grid) { display: inline-grid; width: 100%; }
+
     /* 星星與等級視窗 */
     .gm-dialog:not(.gm-card-dialog)[open] { height: 88vh; height: 88dvh; }
     .gm-dialog .gm-body.fit-flow { display: block; overflow: hidden; }
@@ -117,6 +120,7 @@
     #mobile-ui .tt-hero .tt-input { padding: 5px 10px; }
     #mobile-ui .tt-tile { padding: 2px; }
     #mobile-ui .tt-tile-icon { font-size: 17px; }
+    .plan-dialog-body textarea { min-height: 0; height: 2.8em; }
     .tt-sheet .tt-field { margin-bottom: 4px; }
     .tt-sheet .tt-field .tt-input { padding: 6px 10px; }
     .tt-sheet textarea.tt-input { height: 2.8em; }
