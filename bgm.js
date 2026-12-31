@@ -155,6 +155,7 @@
     const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
     const masterGain = () => Math.pow(volume / 100, 2) * 1.6;
     const shouldPlay = () => trackId !== 'off' && !document.hidden && !chatDialog?.open
+        && !document.body.classList.contains('voice-active') // 教練或日記正在聽、正在說
         && !document.body.classList.contains('auth-locked'); // 登入畫面沒有音樂開關，先不播放
 
     function fadeMaster(value, seconds) {

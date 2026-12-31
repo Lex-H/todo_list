@@ -1,0 +1,75 @@
+/* === 星星、等級與特效（game.js、fx.js） === */
+.pc-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.gm-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 6px 14px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--card-bg); color: var(--text-main); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.gm-chip[hidden] { display: none; }
+.gm-chip:hover, .gm-chip:focus-visible { border-color: var(--accent-gold); }
+.gm-star { color: var(--accent-gold); font-size: 17px; }
+.gm-level { padding-left: 7px; border-left: 1px solid var(--border-color); color: var(--text-muted); }
+.gm-bump { animation: gm-bump .45s ease-out; }
+@keyframes gm-bump { 35% { transform: scale(1.18); border-color: var(--accent-gold); box-shadow: 0 0 18px #ffd16688; } }
+
+/* 連續天數越長，火焰越大、顏色越特別 */
+.gm-flame { display: inline-block; font-size: 14px; transform-origin: 50% 90%; }
+.gm-flame-1 { font-size: 16px; }
+.gm-flame-2 { font-size: 18px; filter: hue-rotate(-25deg) saturate(1.4); }
+.gm-flame-3 { font-size: 19px; filter: hue-rotate(170deg) saturate(1.3); }
+.gm-flame-4 { font-size: 20px; filter: hue-rotate(245deg) saturate(1.4); }
+.gm-ignite { animation: gm-ignite .9s ease-out; }
+@keyframes gm-ignite { 0% { transform: scale(.2); } 30% { transform: scale(2.1) rotate(-8deg); } 55% { transform: scale(1.5) rotate(7deg); } }
+
+.gm-dialog[open] { display: flex; flex-direction: column; }
+.gm-body { display: flex; flex-direction: column; gap: 12px; }
+.gm-body > * { flex: 0 0 auto; }
+.gm-body h3 { margin-top: 8px; font-size: 16px; }
+.gm-hero { display: flex; align-items: center; gap: 14px; }
+.gm-hero img { width: 72px; height: 72px; border: 2px solid var(--accent-gold); border-radius: 50%; object-fit: cover; }
+.gm-hero strong { color: var(--accent-gold); font-size: 22px; }
+.gm-bar { height: 10px; overflow: hidden; border-radius: 10px; background: var(--hover-bg); }
+.gm-bar span { display: block; height: 100%; border-radius: 10px; background: var(--accent-gold); }
+.gm-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--text-muted); font-size: 14px; }
+.gm-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.gm-day { display: flex; flex-direction: column; align-items: center; padding: 6px 0; border: 1px solid var(--border-color); border-radius: 10px; color: var(--text-muted); }
+.gm-day span { font-size: 18px; line-height: 24px; }
+.gm-day.on { border-color: var(--accent-gold); }
+.gm-day.on span { color: var(--accent-gold); }
+.gm-skies, .gm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.gm-sky { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid #3a3f5c; border-radius: 12px; background: #11121f; color: #f0f0f0; }
+.gm-sky.complete { border-color: #dfb36b; box-shadow: 0 0 12px #dfb36b44; }
+.gm-sky strong { font-size: 13px; overflow-wrap: anywhere; }
+.gm-sky small { color: #b5b8c8; }
+.gm-sky circle { fill: #6b7090; }
+.gm-sky circle.lit { fill: #ffd166; }
+.gm-sky polyline { fill: none; stroke: #ffe7a8; stroke-width: 1; opacity: .7; }
+.gm-mini { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--accent-gold); border-radius: 12px; background: transparent; color: var(--text-main); text-align: left; cursor: pointer; }
+.gm-mini strong { overflow-wrap: anywhere; }
+.gm-mini small { color: var(--text-muted); }
+.gm-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 18px; overflow-y: auto; border: 2px solid #dfb36b; border-radius: 16px; background: radial-gradient(circle at 50% 0, #343a63, #11121f 75%); color: #f0f0f0; text-align: center; }
+.gm-card img { width: 96px; height: 96px; border: 3px solid #ffd166; border-radius: 50%; object-fit: cover; box-shadow: 0 0 24px #ffd16677; }
+.gm-card h3 { color: #ffd166; font-size: 22px; overflow-wrap: anywhere; }
+.gm-card p { color: #d5d7e4; }
+.gm-first { margin-top: 0; }
+.gm-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+
+/* 特效圖層：蓋住整個畫面，但不擋點擊 */
+.fx-layer { position: fixed; inset: 0; z-index: 2000; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: transparent; pointer-events: none; }
+.fx-layer[hidden] { display: none; }
+.fx-layer::backdrop { display: none; }
+.fx-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fx-scene.fx-full { background: radial-gradient(circle at 50% 45%, #14162ccc, #080914e6); animation: fx-in .25s ease-out; }
+@keyframes fx-in { from { background-color: transparent; opacity: 0; } }
+.fx-card { position: absolute; left: 50%; bottom: 14%; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(88vw, 420px); padding: 18px; transform: translateX(-50%); border-radius: 18px; background: #11121fe0; color: #f0f0f0; text-align: center; }
+.fx-card:empty { display: none; }
+.fx-card img { width: 92px; height: 92px; border: 3px solid #ffd166; border-radius: 50%; object-fit: cover; }
+.fx-card strong { color: #ffd166; font-size: 21px; overflow-wrap: anywhere; }
+.fx-full .fx-card { background: transparent; }
+.fx-full .fx-card img { box-shadow: 0 0 34px #ffd166aa; animation: fx-jump .7s ease-in-out infinite alternate; }
+@keyframes fx-jump { from { transform: translateY(6px) rotate(-3deg); } to { transform: translateY(-16px) rotate(3deg); } }
+
+/* 日記寫好時蓋在文字框上的動畫 */
+.fx-diary-host { position: relative; }
+.fx-writing { color: transparent !important; caret-color: transparent; }
+.fx-diary { position: absolute; padding: 13px; overflow: hidden; color: var(--text-main); line-height: 1.7; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+.fx-diary span { opacity: 0; animation: fx-write .3s ease-out forwards; }
+@keyframes fx-write { from { opacity: 0; } to { opacity: 1; } }
+.fx-diary b { position: absolute; right: 18px; bottom: 14px; display: grid; place-items: center; width: 84px; height: 84px; border: 4px double #d8574f; border-radius: 50%; background: var(--card-bg); font-size: 44px; transform: rotate(-12deg); animation: fx-stamp .28s cubic-bezier(.3, 1.6, .6, 1); }
+@keyframes fx-stamp { from { opacity: 0; transform: rotate(10deg) scale(2.4); } }

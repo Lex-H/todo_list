@@ -1,0 +1,50 @@
+/* === AI 日記頁（diary.js） === */
+body.page-diary .pc-main-content > :not(.dy-page),
+body.page-diary .mobile-header,
+body.page-diary .mobile-main { display: none; }
+
+.dy-page { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 24px 40px 40px; }
+.dy-page[hidden] { display: none; }
+.dy-page > * { flex: 0 0 auto; }
+#mobile-ui .dy-page { padding: 16px 15px 180px; overflow: visible; }
+.dy-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dy-muted { color: var(--text-muted); font-size: 13px; }
+.dy-muted:empty { display: none; }
+.dy-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--card-bg); }
+.dy-card[hidden] { display: none; }
+.dy-card h3 { font-size: 15px; }
+
+.dy-monthbar { display: flex; align-items: center; gap: 8px; }
+.dy-month { min-width: 110px; text-align: center; }
+.dy-monthbar .secondary-button { margin-left: auto; }
+.dy-arrow { width: 36px; height: 36px; border: 1px solid var(--border-color); border-radius: 10px; background: transparent; font-size: 20px; cursor: pointer; }
+.dy-arrow:disabled { opacity: .35; cursor: default; }
+.dy-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dy-weekday { color: var(--text-muted); font-size: 12px; text-align: center; }
+.dy-day { display: flex; flex-direction: column; align-items: center; min-height: 42px; padding: 3px 0; border: 1px solid transparent; border-radius: 10px; background: transparent; font-size: 13px; cursor: pointer; }
+.dy-day small { font-size: 12px; line-height: 16px; min-height: 16px; color: var(--accent-gold); }
+.dy-day:hover:not(:disabled) { background: var(--hover-bg); }
+.dy-day.written { background: var(--hover-bg); }
+.dy-day.today span { color: var(--accent-gold); font-weight: 700; }
+.dy-day.on { border-color: var(--accent-gold); }
+.dy-day:disabled { opacity: .3; cursor: default; }
+
+.dy-moods { display: flex; flex-wrap: wrap; gap: 6px; }
+.dy-moods button { width: 40px; height: 40px; border: 2px solid transparent; border-radius: 50%; background: transparent; font-size: 22px; cursor: pointer; filter: grayscale(.8); opacity: .6; transition: transform .15s; }
+.dy-moods button.on { border-color: var(--accent-gold); filter: none; opacity: 1; transform: scale(1.12); }
+.dy-text { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; outline: 0; background: var(--bg-color); color: var(--text-main); line-height: 1.7; resize: vertical; }
+.dy-text:focus { border-color: var(--accent-gold); }
+.dy-help { padding: 10px 12px; border: 1px solid var(--accent-gold); border-radius: 10px; font-size: 14px; }
+.dy-help a { color: var(--accent-gold); font-weight: 700; }
+.dy-help[hidden] { display: none; }
+.dy-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.dy-tag { padding: 4px 10px; border: 1px solid var(--border-color); border-radius: 999px; background: transparent; color: var(--accent-gold); font-size: 13px; cursor: pointer; }
+.dy-tag-input { width: 110px; padding: 4px 10px; border: 1px dashed var(--border-color); border-radius: 999px; outline: 0; background: transparent; color: var(--text-main); font-size: 13px; }
+.dy-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dy-actions button:disabled { opacity: .5; cursor: default; }
+.dy-listening { border-color: #ff7777; color: #ff7777; }
+.dy-danger { color: #ff7777; margin-left: auto; }
+.dy-ideas label { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; cursor: pointer; }
+.dy-auto { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.dy-links { display: flex; justify-content: center; }
+.dy-link { padding: 6px; border: 0; background: transparent; color: var(--text-muted); font-size: 13px; text-decoration: underline; cursor: pointer; }

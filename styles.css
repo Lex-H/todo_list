@@ -46,7 +46,8 @@ h1 { font-size: 28px; line-height: 1.2; }
     border-right: 1px solid var(--border-color);
     background: var(--sidebar-bg);
 }
-.pc-nav-menu { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.pc-nav-menu { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
+.pc-nav-menu > * { flex: 0 0 auto; }
 .pc-nav-item { min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
 button.pc-nav-item { cursor: pointer; }
 button.pc-nav-item:disabled { opacity: .35; cursor: default; }
@@ -163,7 +164,10 @@ button.pc-nav-item:disabled:hover { background: transparent; color: var(--text-m
     right: max(12px, calc(12.5vw - 18.5px));
     bottom: calc(env(safe-area-inset-bottom) + 90px + 52px + 8px + 52px + 16px);
     min-width: 170px;
+    max-height: calc(100vh - env(safe-area-inset-bottom) - 238px);
+    max-height: calc(100dvh - env(safe-area-inset-bottom) - 238px);
     padding: 8px;
+    overflow-y: auto;
     border: 1px solid var(--border-color);
     border-radius: 16px;
     background: var(--card-bg);
@@ -176,6 +180,7 @@ button.pc-nav-item:disabled:hover { background: transparent; color: var(--text-m
 .view-popup-item {
     display: flex;
     align-items: center;
+    flex: 0 0 auto;
     gap: 10px;
     padding: 10px 14px;
     border: 0;
@@ -195,6 +200,7 @@ button.pc-nav-item:disabled:hover { background: transparent; color: var(--text-m
 .nav-button { flex: 1; min-height: 54px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--text-main); cursor: pointer; }
 .nav-button span { font-size: 25px; line-height: 1; color: var(--border-color); }
 .nav-button:disabled { opacity: .38; cursor: default; }
+.ad-reward-dialog .primary-button:disabled { opacity: .45; cursor: default; }
 .mobile-add-button { flex: 1; min-height: 54px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--accent-gold); cursor: pointer; }
 
 /* ── Shared dialog base ── */
@@ -724,3 +730,9 @@ body.auth-locked [data-close-auth] { display: none; }
 
 /* === Nav auth button name === */
 .pc-nav-auth-name { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 提醒響鈴 */
+.alarm-list { margin: 16px 0; padding: 0; list-style: none; max-height: 40vh; overflow-y: auto; }
+.alarm-list li { padding: 10px 0; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
+.settings-reminders .fs-status-row { margin-top: 8px; }
+.settings-reminders { margin-bottom: 20px; }
