@@ -2430,6 +2430,16 @@ function updateLangLabel() {
     el.textContent = native ? `${native} / 語言 / Language` : '語言 / Language';
 }
 
+function updateLangSelect() {
+    const button = document.getElementById('lang-select');
+    if (!button) return;
+    const code = getLang();
+    button.textContent = window.I18N.LANGS.find(l => l.code === code)?.name || code;
+    document.querySelectorAll('#lang-select-list [data-lang-code]').forEach(option => {
+        option.setAttribute('aria-selected', String(option.dataset.langCode === code));
+    });
+}
+
 function onLanguageChanged() {
     if (!localStorage.getItem(STORAGE_KEY)) todos = makeStarterTodos();
     updateDateText();
@@ -2449,8 +2459,7 @@ function onLanguageChanged() {
         const empty = chatMessages.querySelector('.chat-empty');
         if (empty) empty.textContent = t('點右下方頭像開始說話，再點一次送出。');
     }
-    const select = document.getElementById('lang-select');
-    if (select) select.value = getLang();
+    updateLangSelect();
     updateLangLabel();
     updateProPrice();
     applyCharacter();
@@ -2458,12 +2467,52 @@ function onLanguageChanged() {
 window.onLangChange = onLanguageChanged;
 
 (function initLanguageUI() {
-    const { LANGS, getLang: currentLang, setLang, detectLang, isChosen, markChosen } = window.I18N;
+    const { LANGS, setLang, detectLang, isChosen, markChosen } = window.I18N;
+    // 不用原生 <select>：它的彈出清單由瀏覽器繪製，在手機版面會超出螢幕且無法用 CSS 控制捲動
     const select = document.getElementById('lang-select');
-    if (select) {
-        LANGS.forEach(l => select.append(new Option(l.name, l.code)));
-        select.value = currentLang();
-        select.addEventListener('change', () => { markChosen(); setLang(select.value); });
+    const list = document.getElementById('lang-select-list');
+    if (select && list) {
+        const setOpen = open => {
+            list.hidden = !open;
+            select.setAttribute('aria-expanded', String(open));
+            if (!open) return;
+            const selected = list.querySelector('[aria-selected="true"]');
+            selected?.focus({ preventScroll: true });
+            if (selected) list.scrollTop = selected.offsetTop - (list.clientHeight - selected.offsetHeight) / 2;
+            list.scrollIntoView({ block: 'nearest' });
+        };
+        LANGS.forEach(l => {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'lang-select-option';
+            option.textContent = l.name;
+            option.dataset.langCode = l.code;
+            option.setAttribute('role', 'option');
+            option.addEventListener('click', () => {
+                markChosen();
+                setLang(l.code);
+                setOpen(false);
+                select.focus();
+            });
+            list.append(option);
+        });
+        updateLangSelect();
+        select.addEventListener('click', () => setOpen(list.hidden));
+        list.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                setOpen(false);
+                select.focus();
+                return;
+            }
+            const items = [...list.children];
+            const index = items.indexOf(document.activeElement);
+            const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[e.key];
+            if (next === undefined) return;
+            e.preventDefault();
+            items[Math.max(0, Math.min(items.length - 1, next))].focus();
+        });
+        settingsDialog.addEventListener('close', () => setOpen(false));
     }
     updateLangLabel();
     const dialog = document.querySelector('[data-lang-dialog]');
