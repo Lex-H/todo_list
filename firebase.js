@@ -21,91 +21,164 @@
         appId: "1:828270363227:web:1c1cb4a2ea7b62332b357e"
     };
 
-    // ════════════════════════════════════════════════════════
-    // Firestore 安全規則（貼到 Firebase Console → Firestore → 規則）：
-    //
-    // rules_version = '2';
-    // service cloud.firestore {
-    //   match /databases/{database}/documents {
-    //     match /users/{userId}/data/{document} {
-    //       allow read, write: if request.auth != null && request.auth.uid == userId;
-    //     }
-    //   }
-    // }
-    // ════════════════════════════════════════════════════════
-
+    // Firestore 安全規則在 firestore.rules，資料放在哪裡見 data.js
     if (!FIREBASE_CONFIG) return;
 
     const app  = firebase.initializeApp(FIREBASE_CONFIG);
     const db   = firebase.firestore(app);
     const auth = firebase.auth(app);
 
-    let currentUser    = null;
-    let unsubscribe    = null;
-    let saveTimer      = null;
-    let pendingTodos   = null;
-    let lastSavedKey   = null;
-    let synced         = false; // 這次登入是否已和雲端完成第一次同步
+    // 雲端資料的本機快取：離線時的修改會排隊，恢復連線後送出；短時間內重新開啟也不用重讀
+    db.settings({ ignoreUndefinedProperties: true, merge: true });
+    db.enablePersistence({ synchronizeTabs: true }).catch(err => {
+        console.warn('[Firebase] 無法使用本機快取：', err.code); // 例如無痕模式，不影響連線時的同步
+    });
 
-    function todosDoc() {
-        return db.collection('users').doc(currentUser.uid).collection('data').doc('todos');
-    }
+    const Schema = window.StarwishSchema;
+    const serverTimestamp = () => firebase.firestore.FieldValue.serverTimestamp();
+    const BATCH_SIZE = 400;        // Firestore 一批最多 500 筆
+    const RETRY_MIN = 15 * 1000;
+    const RETRY_MAX = 10 * 60 * 1000;
 
-    // Firestore 回傳的欄位順序和本機不同，比對前先固定順序
-    function itemsKey(items) {
-        return JSON.stringify(items.map(item => Object.keys(item).sort().map(key => [key, item[key]])));
-    }
+    let currentUser = null;
+    let session     = 0;     // 每次開始或停止監聽就加一，讓上一輪還沒結束的工作失效
+    let listeners   = [];
+    let synced      = false; // 這次登入是否已和雲端完成第一次同步
+    let fresh       = false; // 雲端還沒有新格式的資料，第一次送出成功後才標記完成
+    let saveTimer   = null;
+    let retryTimer  = null;
+    let retryDelay  = RETRY_MIN;
+    let queued      = null;  // { items, pending }：最新的待辦與還沒送達的修改
+    let inFlight    = new Map(); // 待辦 id → 已送出、等待確認的 rev
+    let known       = new Set(); // 雲端已有的待辦文件
+
+    const userDoc    = () => db.collection('users').doc(currentUser.uid);
+    const collection = name => userDoc().collection(name);
 
     function stopListening() {
-        if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+        session++;
+        listeners.forEach(unsubscribe => unsubscribe());
+        listeners = [];
         clearTimeout(saveTimer);
+        clearTimeout(retryTimer);
         saveTimer = null;
-        pendingTodos = null;
-        lastSavedKey = null;
+        queued = null;
+        inFlight = new Map();
+        known = new Set();
         synced = false;
+        fresh = false;
     }
 
-    function startListening() {
-        unsubscribe = todosDoc().onSnapshot({ includeMetadataChanges: true }, snapshot => {
-            if (snapshot.metadata.hasPendingWrites) return; // 自己剛寫入、還沒送達的版本
-            if (!synced) {
-                // 離線時的空結果不代表雲端沒有資料，等伺服器回覆後才合併
-                if (snapshot.metadata.fromCache) return;
-                const items = snapshot.exists ? snapshot.data()?.items : null;
-                if (snapshot.exists && !Array.isArray(items)) return;
-                synced = true;
-                if (items) lastSavedKey = itemsKey(items);
-                window.onFirebaseInitialSync?.(items);
-                return;
-            }
-            const items = snapshot.data()?.items;
-            if (!Array.isArray(items)) return;
-            if (saveTimer) return; // 本機有更新的修改正要送出
-            const key = itemsKey(items);
-            if (key === lastSavedKey) return; // 內容沒變，不觸發更新
-            lastSavedKey = key;
-            window.onFirebaseTodosUpdate?.(items);
-        }, error => {
-            console.warn('[Firebase] 監聽失敗：', error.message);
+    // 停下來，過一段時間從頭同步。沒送出的修改都記在本機，不會遺失。
+    function restartLater(error, delay = retryDelay) {
+        console.warn('[Firebase] 同步中斷，稍後重試：', error.message);
+        stopListening();
+        retryDelay = Math.min(retryDelay * 2, RETRY_MAX);
+        retryTimer = setTimeout(startListening, delay);
+    }
+
+    function listen(ref, onNext) {
+        const mine = session;
+        listeners.push(ref.onSnapshot({ includeMetadataChanges: true },
+            snapshot => { if (mine === session) onNext(snapshot); },
+            error => { if (mine === session) restartLater(error); }));
+    }
+
+    // 離線時的空結果不代表雲端沒有資料，所以等到伺服器回覆為止
+    function fromServer(ref) {
+        return new Promise(resolve => {
+            listen(ref, snapshot => { if (!snapshot.metadata.fromCache) resolve(snapshot); });
         });
     }
 
+    async function startListening() {
+        const mine = session;
+        const meta = await fromServer(collection('data').doc('meta'));
+        if (mine !== session) return;
+        let legacy = null;
+        if (!meta.exists) {
+            const old = await fromServer(collection('data').doc('todos'));
+            if (mine !== session) return;
+            legacy = old.data()?.items;
+            if (!Array.isArray(legacy)) legacy = null;
+        }
+        // 上面兩份只需要讀一次
+        listeners.forEach(unsubscribe => unsubscribe());
+        listeners = [];
+
+        listen(collection('todos'), snapshot => {
+            if (!synced && snapshot.metadata.fromCache) return;
+            if (synced && !snapshot.docChanges().length) return; // 只有連線狀態改變
+            known = new Set(snapshot.docs.map(doc => doc.id));
+            const items = snapshot.docs.map(doc => doc.data());
+            if (synced) { window.onFirebaseTodosUpdate?.(items); return; }
+            synced = true;
+            fresh = !meta.exists;
+            // 沒有完成標記但已有文件，代表上次轉換到一半：兩邊合併後重做
+            const nothingYet = fresh && !legacy && !items.length;
+            window.onFirebaseInitialSync?.(nothingYet ? null : Schema.mergeNewest(items, legacy || []), fresh);
+        });
+    }
+
+    function toCloud(item, at) {
+        const data = {};
+        Object.keys(item).forEach(key => { if (item[key] != null) data[key] = item[key]; });
+        return { ...data, changedAt: { all: at }, updatedAt: serverTimestamp() };
+    }
+
+    // 只送出改過的待辦、改過的欄位，所以兩台裝置改同一筆的不同欄位也都會保留
     async function flushSave() {
         clearTimeout(saveTimer);
         saveTimer = null;
-        const items = pendingTodos;
-        pendingTodos = null;
-        if (!items || !currentUser) return;
-        const uid = currentUser.uid;
+        if (!queued || !currentUser || !synced) return;
+        const mine = session;
+        const { items, pending } = queued;
+        const byId = new Map(items.map(item => [String(item.id), item]));
+        const work = Object.entries(pending).filter(([id, entry]) =>
+            inFlight.get(id) !== entry.rev && (entry.del || byId.has(id)));
         try {
-            lastSavedKey = itemsKey(items);
-            await todosDoc().set({
-                items,
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            if (!pendingTodos && currentUser?.uid === uid) window.onFirebaseSaved?.();
-        } catch (err) {
-            console.warn('[Firebase] 儲存失敗：', err.message);
+            const commits = [];
+            for (let i = 0; i < work.length; i += BATCH_SIZE) {
+                const batch = db.batch();
+                const sent = work.slice(i, i + BATCH_SIZE).map(([id, entry]) => {
+                    const key = Schema.docId(id);
+                    const ref = collection('todos').doc(key);
+                    const item = byId.get(id);
+                    if (entry.del) {
+                        batch.delete(ref);
+                        known.delete(key);
+                    } else if (entry.fields && known.has(key)) {
+                        const patch = { updatedAt: serverTimestamp() };
+                        entry.fields.forEach(field => {
+                            patch[field] = item[field] ?? null;
+                            patch[`changedAt.${field}`] = entry.at;
+                        });
+                        batch.update(ref, patch);
+                    } else {
+                        batch.set(ref, toCloud(item, entry.at));
+                        known.add(key);
+                    }
+                    inFlight.set(id, entry.rev);
+                    return [id, entry.rev];
+                });
+                commits.push(batch.commit().then(() => {
+                    if (mine !== session) return;
+                    sent.forEach(([id, rev]) => { if (inFlight.get(id) === rev) inFlight.delete(id); });
+                    window.onFirebaseSaved?.(sent);
+                }));
+            }
+            await Promise.all(commits);
+            if (mine !== session) return;
+            retryDelay = RETRY_MIN;
+            if (fresh) {
+                fresh = false;
+                await collection('data').doc('meta').set({
+                    schemaVersion: Schema.SCHEMA_VERSION, migratedAt: serverTimestamp(),
+                }, { merge: true });
+            }
+        } catch (error) {
+            // not-found：別台裝置剛刪掉這筆，馬上重新同步，把這裡的修改整筆寫回去
+            if (mine === session) restartLater(error, error.code === 'not-found' ? 0 : retryDelay);
         }
     }
 
@@ -130,6 +203,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         auth.onAuthStateChanged(user => {
             stopListening();
+            retryDelay = RETRY_MIN;
             currentUser = user;
             updateAuthUI(user);
             window.onFirebaseAuthState?.(!!user);
@@ -147,10 +221,12 @@
             return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
         },
         async signOut() {
-            // 先送出最後的修改；離線時最多等 3 秒，沒送出的會留在本機，下次登入再合併
+            // 先送出最後的修改；離線時最多等 3 秒，沒送達的記在本機，下次登入再送
             await Promise.race([flushSave(), new Promise(resolve => setTimeout(resolve, 3000))]);
             return auth.signOut();
         },
+        getUid() { return currentUser ? currentUser.uid : null; },
+        isSynced() { return synced; },
         // 等第一次同步完成；連不上雲端時最多等 5 秒，讓本機功能仍可使用
         async whenSynced() {
             const deadline = Date.now() + 5000;
@@ -188,13 +264,64 @@
                 createdAt: currentUser.metadata.creationTime,
             };
         },
-        saveTodos(todos) {
-            // 第一次同步完成前不寫入，避免蓋掉還沒讀到的雲端資料
+        // pending 的格式見 data.js
+        saveTodos(items, pending) {
+            // 第一次同步完成前不寫入，避免蓋掉還沒讀到的雲端資料；修改記在本機，同步時再合併
             if (!currentUser || !synced) return;
-            pendingTodos = todos.map(item => ({ ...item }));
+            queued = { items, pending };
             clearTimeout(saveTimer);
             saveTimer = setTimeout(flushSave, 400);
         }
+    };
+
+    // === 待辦以外的資料（目標、計畫、時間紀錄、日記、對話、星星） ===
+    // name 是 data.js 裡 COLLECTIONS 的名稱。離線時寫入會先存在本機快取，
+    // 但回傳的 Promise 要等伺服器確認才完成，所以畫面不要等它，用 watch 更新即可。
+    function assertReady(name) {
+        if (!Schema.COLLECTIONS[name]) throw new Error(`未知的資料：${name}`);
+        if (!currentUser) throw new Error('未登入');
+    }
+
+    function write(batch, name, item) {
+        const now = new Date().toISOString();
+        batch.set(collection(name).doc(Schema.docId(item.id)),
+            { lastModified: now, ...Schema.pick(name, item), updatedAt: serverTimestamp() }, { merge: true });
+    }
+
+    window.StarwishData = {
+        // 持續監聽，資料一變就呼叫 onItems(陣列)。回傳取消監聽的函式。
+        // range = { from, to }（含頭尾）只讀取某段日期，適用 timeEntries、diary、chats。
+        watch(name, onItems, range) {
+            assertReady(name);
+            let query = collection(name);
+            const field = Schema.RANGE_FIELD[name];
+            if (range?.from) query = query.where(field, '>=', range.from);
+            if (range?.to) query = query.where(field, '<=', range.to);
+            return query.onSnapshot(
+                snapshot => onItems(snapshot.docs.map(doc => Schema.normalize(name, doc.data()))),
+                error => console.warn(`[Firebase] 讀取 ${name} 失敗：`, error.message));
+        },
+        // 新增或更新。只會改到有給的欄位；新增時記得給 created。
+        async save(name, item) { return this.saveAll(name, [item]); },
+        async saveAll(name, items) {
+            assertReady(name);
+            const commits = [];
+            for (let i = 0; i < items.length; i += BATCH_SIZE) {
+                const batch = db.batch();
+                items.slice(i, i + BATCH_SIZE).forEach(item => write(batch, name, item));
+                commits.push(batch.commit());
+            }
+            await Promise.all(commits);
+        },
+        async remove(name, id) {
+            assertReady(name);
+            return collection(name).doc(Schema.docId(id)).delete();
+        },
+        async all(name) {
+            assertReady(name);
+            const snapshot = await collection(name).get();
+            return snapshot.docs.map(doc => Schema.normalize(name, doc.data()));
+        },
     };
 
     document.addEventListener('click', event => {
