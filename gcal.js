@@ -70,11 +70,17 @@
     }
 
     // --- 讀取行程 ---
-    async function fetchTodayEvents() {
+    function fetchTodayEvents() {
         const now = new Date();
+        return fetchEvents(
+            new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+            new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+    }
+
+    async function fetchEvents(from, to) {
         const params = new URLSearchParams({
-            timeMin: new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString(),
-            timeMax: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString(),
+            timeMin: from.toISOString(),
+            timeMax: to.toISOString(),
             singleEvents: 'true',
             orderBy: 'startTime',
         });
@@ -249,6 +255,8 @@
         token = null;
         closePrompt();
         setState({ connected: false, hint: null, importedOn: null, skippedOn: null });
+        window.StarwishCalendar?.reset();
+        if (document.body.classList.contains('calendar-open')) renderList();
         setSettingsStatus('');
     }
 
@@ -317,6 +325,13 @@
 
     window.StarwishGcal = {
         onLangChange() { closePrompt(); updateUI(); checkDaily(); },
-        onOwnerChange() { token = null; closePrompt(); updateUI(); },
+        onOwnerChange() { token = null; closePrompt(); updateUI(); window.StarwishCalendar?.reset(); },
+        // 以下給日曆頁使用
+        hasToken,
+        connect: handleImportClick, // 要由點擊直接呼叫
+        async listRange(from, to) {
+            const { events } = await fetchEvents(from, to);
+            return events.map(event => ({ id: event.id, ...eventFields(event) }));
+        },
     };
 })();

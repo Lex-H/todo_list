@@ -357,7 +357,7 @@ function getOrderedTodos() {
 function filterByView(orderedList) {
     const rootFilter = currentView === 'labels'
         ? t => t.parentId === null && t.categories.includes(activeLabel)
-        : t => t.parentId === null && t.timeBucket === currentView;
+        : t => t.parentId === null && StarwishDates.bucketOf(t) === currentView;
     const matchingRootIds = new Set(orderedList.filter(rootFilter).map(t => String(t.id)));
     return orderedList.filter(t =>
         matchingRootIds.has(String(t.id)) ||
@@ -434,6 +434,7 @@ function renderList() {
         : document.querySelector('#desktop-ui [data-todo-list]');
 
     renderLabelBar(container.parentElement);
+    if (window.StarwishCalendar?.render(container, currentView)) return;
 
     const ordered = getOrderedTodos();
     const filtered = filterByView(ordered);
@@ -934,9 +935,7 @@ function openEditModal(todoId) {
     document.getElementById('edit-priority').value = todo.priority ? String(todo.priority) : '';
     document.getElementById('edit-location').value = todo.location || '';
 
-    const bucketVal = todo.timeBucket || 'inbox';
-    const bucketRadio = editDialog.querySelector(`input[name="timeBucket"][value="${bucketVal}"]`);
-    if (bucketRadio) bucketRadio.checked = true;
+    syncBucketOptions(todo);
 
     renderEditCategoryChips(todo.categories || []);
     renderEditAlarmChips(todo.valarm || []);
@@ -944,6 +943,26 @@ function openEditModal(todoId) {
     document.getElementById('edit-visibility').value = todo.visibility || 'PUBLIC';
     sfx.open(); editDialog.showModal();
 }
+
+// 有填日期時，時間分類由日期決定，不能手動選；清掉日期後回到原本手動選的分類
+function syncBucketOptions(todo) {
+    const value = id => document.getElementById(id).value || null;
+    const form = { ...todo, due: value('edit-due'), dtstart: value('edit-dtstart'), dtend: value('edit-dtend') };
+    const dated = StarwishDates.hasDate(form);
+    const bucket = StarwishDates.bucketOf(form);
+    editDialog.querySelectorAll('input[name="timeBucket"]').forEach(radio => {
+        radio.disabled = dated;
+        radio.checked = radio.value === bucket;
+    });
+    editDialog.querySelector('[data-bucket-hint]').hidden = !dated;
+}
+
+['edit-due', 'edit-dtstart', 'edit-dtend'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', () => {
+        const todo = todos.find(item => String(item.id) === currentEditId);
+        if (todo) syncBucketOptions(todo);
+    });
+});
 
 const ALARM_LABELS = {
     '-PT0M': '事件當下',
@@ -993,7 +1012,7 @@ function saveEditModal() {
     if (!currentEditId) return;
     const todo = todos.find(t => String(t.id) === currentEditId);
     if (!todo) return;
-    const prevBucket = todo.timeBucket;
+    const prevBucket = StarwishDates.bucketOf(todo);
     const prevCats = [...(todo.categories || [])];
 
     const summaryEl = document.getElementById('edit-summary');
@@ -1002,7 +1021,7 @@ function saveEditModal() {
     const { cleanText: summary, finalCategories: hashTagCats, unknownTags: hashUnknown } = applyHashTagsSync(rawSummary, []);
 
     const bucketRadio = editDialog.querySelector('input[name="timeBucket"]:checked');
-    const timeBucket = bucketRadio?.value || 'inbox';
+    const manualBucket = bucketRadio?.value || 'inbox';
     const chipCategories = [...editDialog.querySelectorAll('.cat-chip.selected')].map(b => b.dataset.label);
     const categories = [...new Set([...chipCategories, ...hashTagCats])];
     const priorityVal = document.getElementById('edit-priority').value;
@@ -1012,6 +1031,9 @@ function saveEditModal() {
     const dtend = document.getElementById('edit-dtend').value || null;
     const location = document.getElementById('edit-location').value.trim();
     const description = document.getElementById('edit-description').value.trim();
+    const dated = StarwishDates.hasDate({ due, dtstart, dtend });
+    const timeBucket = dated ? todo.timeBucket : manualBucket;
+    const nextBucket = StarwishDates.bucketOf({ ...todo, due, dtstart, dtend, timeBucket });
     const transp = document.getElementById('edit-transp').checked ? 'TRANSPARENT' : 'OPAQUE';
     const visibility = document.getElementById('edit-visibility').value || 'PUBLIC';
     const valarm = [...document.querySelectorAll('#edit-valarm-list .alarm-chip')].map(c => ({
@@ -1030,7 +1052,7 @@ function saveEditModal() {
     currentEditId = null;
     renderList();
     const vcMessages = [];
-    if (prevBucket !== timeBucket) vcMessages.push(t('移至「{b}」', { b: t(TIME_BUCKET_LABELS[timeBucket] || timeBucket) }));
+    if (prevBucket !== nextBucket) vcMessages.push(t('移至「{b}」', { b: t(TIME_BUCKET_LABELS[nextBucket] || nextBucket) }));
     categories.filter(c => !prevCats.includes(c)).forEach(l => vcMessages.push(t('加入「{l}」', { l: t(l) })));
     prevCats.filter(c => !categories.includes(c)).forEach(l => vcMessages.push(t('移除「{l}」', { l: t(l) })));
     if (vcMessages.length) showViewChangeToast(t('任務已{msgs}', { msgs: vcMessages.join(t('、')) }));
@@ -1075,7 +1097,7 @@ function openViewModal(todoId) {
 
     viewDialog.querySelector('[data-view-title]').textContent = todo.summary || '';
     viewDialog.querySelector('[data-view-description]').textContent = todo.description || '';
-    viewDialog.querySelector('[data-view-bucket]').textContent = t(BUCKET_LABELS[todo.timeBucket] || todo.timeBucket || '');
+    viewDialog.querySelector('[data-view-bucket]').textContent = t(BUCKET_LABELS[StarwishDates.bucketOf(todo)] || todo.timeBucket || '');
     viewDialog.querySelector('[data-view-priority]').textContent = todo.priority ? t(PRIORITY_LABELS[todo.priority] || String(todo.priority)) : '';
     viewDialog.querySelector('[data-view-due]').textContent = todo.due || '';
     viewDialog.querySelector('[data-view-dtstart]').textContent = fmt(todo.dtstart);
@@ -1151,6 +1173,7 @@ function newTodoBase() {
 }
 
 function addBlankTodo() {
+    if (currentView === 'calendar') { window.StarwishCalendar?.focusAdd(); return; }
     sfx.add();
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const todo = { id, summary: '', ...newTodoBase() };
@@ -1170,7 +1193,7 @@ function addBlankTodoAfter(todoId, listContainer) {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         summary: '',
         ...newTodoBase(),
-        timeBucket: currentTodo.timeBucket,
+        timeBucket: StarwishDates.bucketOf(currentTodo), // 上一筆可能是依日期歸到這個視圖的
         categories: [...currentTodo.categories],
         completed: currentTodo.completed,
     };

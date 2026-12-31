@@ -434,6 +434,14 @@
 
     window.I18N = {
         LANGS, LANG_EN_NAMES, detectLang, getLang, setLang, applyI18n,
+        // 各功能檔案自帶的翻譯：{ 繁中原文: [依 ORDER 的 12 種語言] }
+        extend(rows) {
+            Object.entries(rows).forEach(([key, values]) => {
+                TABLE[key] = values;
+                ORDER.forEach((code, i) => { STRINGS[code][key] = values[i]; });
+            });
+            applyI18n();
+        },
         isChosen: () => localStorage.getItem(CHOSEN) === '1',
         markChosen: () => localStorage.setItem(CHOSEN, '1'),
     };
