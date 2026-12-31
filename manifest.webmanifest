@@ -1,0 +1,10 @@
+{
+  "name": "星願清單",
+  "short_name": "星願清單",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#15141c",
+  "theme_color": "#15141c",
+  "icons": [{ "src": "assets/avatar-cat.png", "sizes": "300x300", "type": "image/png" }]
+}

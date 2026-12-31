@@ -8,13 +8,17 @@
     <script src="branch-config.js"></script>
     <script>document.title = '星願清單 ' + BRANCH_LABEL;</script>
     <link rel="stylesheet" href="styles.css">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/avatar-cat.png">
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
     <script defer src="i18n.js"></script>
     <script defer src="firebase.js"></script>
     <script defer src="app.js"></script>
     <script defer src="bgm.js"></script>
+    <script defer src="reminders.js"></script>
 </head>
 <body>
     <div id="desktop-ui">
@@ -261,6 +265,14 @@
                 <label class="bgm-volume"><span>音量</span><input type="range" min="0" max="100" step="1" value="50" data-bgm-volume></label>
                 <p class="dialog-hint">語音對話或離開頁面時會自動暫停。</p>
             </div>
+            <div class="settings-section settings-reminders">
+                <div class="field-label" style="margin-top:0">提醒通知</div>
+                <label class="checkbox-label"><input type="checkbox" data-alarm-toggle> App 開著時響鈴鬧鐘</label>
+                <div class="fs-status-row">
+                    <span data-push-status></span>
+                    <button type="button" class="secondary-button" data-push-toggle hidden></button>
+                </div>
+            </div>
             <p class="dialog-description">填入自己的 Gemini API Key，或留空使用每日免費額度。</p>
             <label class="field-label" for="api-key-input">Gemini API Key（選填）</label>
             <div class="key-field"><input id="api-key-input" type="password" autocomplete="new-password" placeholder="輸入 API Key（留空使用免費額度）"><button type="button" class="secondary-button" data-toggle-key>顯示</button></div>
@@ -434,6 +446,7 @@
                 <option value="-PT60M">1 小時前</option>
                 <option value="-PT1440M">1 天前</option>
             </select>
+            <p class="dialog-hint">提醒需要「開始時間」或「截止日期」；只有日期時以上午 9:00 計算。</p>
         </div>
         <div class="dialog-actions">
             <button type="button" class="secondary-button" data-edit-cancel>取消</button>
@@ -546,6 +559,14 @@
                     </div>
                 </form>
             </div>
+        </div>
+    </dialog>
+    <dialog class="app-dialog alarm-dialog" data-alarm-dialog role="alertdialog">
+        <div class="dialog-top"><h2>⏰ 提醒時間到</h2></div>
+        <ul class="alarm-list" data-alarm-list data-no-i18n></ul>
+        <div class="dialog-actions">
+            <button type="button" class="secondary-button" data-alarm-snooze>10 分鐘後再提醒</button>
+            <button type="button" class="primary-button" data-alarm-stop>停止響鈴</button>
         </div>
     </dialog>
     <div class="ad-toast" id="ad-toast" hidden>

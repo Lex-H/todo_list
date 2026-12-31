@@ -34,6 +34,10 @@
     // }
     // ════════════════════════════════════════════════════════
 
+    // 網頁推播金鑰：Firebase Console → 專案設定 → Cloud Messaging → 網路推播憑證（公開金鑰，可放在前端）
+    const VAPID_KEY = '';
+
+    // pushSchedules 的安全規則見 firestore.rules
     if (!FIREBASE_CONFIG) return;
 
     const app  = firebase.initializeApp(FIREBASE_CONFIG);
@@ -44,6 +48,7 @@
     let unsubscribe    = null;
     let saveTimer      = null;
     let lastSavedJson  = null;
+    let synced         = false; // 雲端待辦是否已載入
 
     function todosDoc() {
         return db.collection('users').doc(currentUser.uid).collection('data').doc('todos');
@@ -52,6 +57,7 @@
     function startListening() {
         if (unsubscribe) { unsubscribe(); unsubscribe = null; }
         unsubscribe = todosDoc().onSnapshot(snapshot => {
+            synced = true;
             if (!snapshot.exists) {
                 // 第一次登入，Firestore 是空的：把本機資料上傳
                 if (typeof window.onFirebaseFirstLogin === 'function') {
@@ -86,6 +92,7 @@
 
     auth.onAuthStateChanged(user => {
         currentUser = user;
+        synced = false;
         updateAuthUI(user);
         if (user) {
             startListening();
@@ -94,12 +101,37 @@
         }
     });
 
+    function scheduleDoc() {
+        return db.collection('pushSchedules').doc(currentUser.uid);
+    }
+
     window.StarwishFirebase = {
+        vapidKey: VAPID_KEY,
+        getUid() { return currentUser ? currentUser.uid : null; },
+        isSynced() { return synced; },
+        saveReminders(items) {
+            if (!currentUser) return Promise.resolve();
+            return scheduleDoc().set({
+                items,
+                nextAt: items.length ? items[0].at : firebase.firestore.FieldValue.delete()
+            }, { merge: true });
+        },
+        addPushToken(token) {
+            return scheduleDoc().set({ tokens: firebase.firestore.FieldValue.arrayUnion(token) }, { merge: true });
+        },
+        removePushToken(token) {
+            return scheduleDoc().set({ tokens: firebase.firestore.FieldValue.arrayRemove(token) }, { merge: true });
+        },
         signIn() {
             return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
         },
-        signOut() {
+        async signOut() {
             lastSavedJson = null;
+            // 離線時 Firestore 寫入不會結束，最多等 3 秒
+            await Promise.race([
+                Promise.resolve(window.StarwishReminders?.beforeSignOut()).catch(() => {}),
+                new Promise(resolve => setTimeout(resolve, 3000))
+            ]);
             return auth.signOut();
         },
         getIdToken() {

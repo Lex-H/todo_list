@@ -718,3 +718,9 @@ body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
 
 /* === Nav auth button name === */
 .pc-nav-auth-name { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 提醒響鈴 */
+.alarm-list { margin: 16px 0; padding: 0; list-style: none; max-height: 40vh; overflow-y: auto; }
+.alarm-list li { padding: 10px 0; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
+.settings-reminders .fs-status-row { margin-top: 8px; }
+.settings-reminders { margin-bottom: 20px; }
