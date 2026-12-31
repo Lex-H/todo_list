@@ -14,6 +14,7 @@
     <script defer src="i18n.js"></script>
     <script defer src="data.js"></script>
     <script defer src="firebase.js"></script>
+    <script defer src="ai-quota.js"></script>
     <script defer src="app.js"></script>
     <script defer src="bgm.js"></script>
     <script async src="https://accounts.google.com/gsi/client"></script>
@@ -529,6 +530,23 @@
         <div class="chat-controls"><button type="button" class="voice-avatar-control" data-record aria-label="開始錄音"><img src="assets/avatar-girl.png" alt=""><span>點擊頭像開始錄音</span></button><div class="voice-actions"><button type="button" class="secondary-button" data-stop-voice hidden>停止語音</button><button type="button" class="secondary-button" data-retry-voice hidden>重試語音</button></div></div>
     </dialog>
 
+    <dialog class="app-dialog ad-reward-dialog" data-ad-reward-dialog>
+        <div class="dialog-top">
+            <h2>今日額度已用完</h2>
+            <button type="button" class="dialog-close" data-close-ad-dialog aria-label="關閉">×</button>
+        </div>
+        <div class="dialog-body">
+            <p data-ad-usage-text class="dialog-description"></p>
+            <p data-ad-offer class="dialog-description"></p>
+            <p class="dialog-hint">也可以在設定中填入自己的 Gemini API Key，就不受次數限制。</p>
+            <p data-ad-result class="dialog-hint" role="status"></p>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="secondary-button" data-close-ad-dialog>取消</button>
+            <button type="button" class="primary-button" data-watch-ad disabled>即將推出</button>
+        </div>
+    </dialog>
+
     <!-- Pro 訂閱 Dialog -->
     <dialog class="app-dialog pro-dialog" data-pro-dialog>
         <form method="dialog" class="dialog-top"><h2>星願 Pro <span class="pro-badge">PRO</span></h2><button class="dialog-close" aria-label="關閉">×</button></form>
@@ -536,10 +554,10 @@
             <div class="pro-tiers">
                 <div class="pro-tier-card">
                     <div class="tier-header"><span class="tier-name">免費版</span><span class="tier-price">永久免費</span></div>
-                    <ul class="tier-features"><li>無限任務</li><li>AI 語音對話每日 3 次</li><li>含廣告</li></ul>
+                    <ul class="tier-features"><li>無限任務</li><li data-quota-free>AI 語音對話每日 5 次</li><li>含廣告</li></ul>
                 </div>
                 <div class="pro-tier-card">
-                    <div class="tier-header"><span class="tier-name">看廣告換額度</span><span class="tier-price">免費</span></div>
+                    <div class="tier-header"><span class="tier-name">看廣告換額度</span><span class="tier-price" data-quota-ad-price>即將推出</span></div>
                     <ul class="tier-features"><li>觀看廣告，換取 3 次 AI 語音額度</li></ul>
                 </div>
                 <div class="pro-tier-card tier-pro">
