@@ -154,7 +154,8 @@
 
     const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
     const masterGain = () => Math.pow(volume / 100, 2) * 1.6;
-    const shouldPlay = () => trackId !== 'off' && !document.hidden && !chatDialog?.open;
+    const shouldPlay = () => trackId !== 'off' && !document.hidden && !chatDialog?.open
+        && !document.body.classList.contains('auth-locked'); // 登入畫面沒有音樂開關，先不播放
 
     function fadeMaster(value, seconds) {
         master.gain.cancelScheduledValues(ctx.currentTime);
@@ -201,6 +202,7 @@
         if (shouldPlay() && ctx?.state !== 'running') update(true);
     }, { capture: true, passive: true }));
     document.addEventListener('visibilitychange', () => update(false));
+    new MutationObserver(() => update(false)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     if (chatDialog) new MutationObserver(() => update(false)).observe(chatDialog, { attributes: true, attributeFilter: ['open'] });
 
     // --- 設定介面 ---

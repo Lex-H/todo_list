@@ -81,6 +81,7 @@ button.pc-nav-item:disabled:hover { background: transparent; color: var(--text-m
 .check-box[aria-pressed="true"]::after { content: '✓'; font-weight: 800; }
 
 .item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 16px; line-height: 1.45; }
+.item-time { flex: 0 0 auto; margin-right: -4px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--accent-gold); }
 .completed .item-text { color: var(--text-muted); text-decoration: line-through; }
 
 /* inline edit input + full-edit hint */
@@ -683,6 +684,7 @@ body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
 /* === Settings 帳號列 === */
 .settings-account { padding: 2px 0 4px; }
 .account-login-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-color); transition: background .15s; }
+.account-login-row[hidden] { display: none; }
 .account-login-row:hover { background: var(--hover-bg); }
 .account-icon { font-size: 28px; width: 40px; height: 40px; display: grid; place-items: center; flex: 0 0 auto; }
 .account-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border-color); flex: 0 0 auto; }
@@ -690,6 +692,10 @@ body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
 .account-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
 /* === Auth Dialog === */
+/* 未登入時隱藏整個 App，只留下對話框 */
+body.auth-locked > :not(dialog) { visibility: hidden; }
+body.auth-locked dialog[open] { visibility: visible; }
+body.auth-locked [data-close-auth] { display: none; }
 .auth-dialog { width: 360px; max-width: calc(100vw - 32px); }
 .auth-dialog-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
 .auth-tabs { display: flex; gap: 0; flex: 1; }

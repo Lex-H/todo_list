@@ -1,5 +1,8 @@
 // === 常數與儲存 ===
 const STORAGE_KEY = 'starwish_todos';
+const OWNER_KEY = 'starwish_todos_owner';   // 目前待辦屬於哪個帳號
+const PENDING_KEY = 'starwish_todos_pending'; // 還沒送到雲端的修改，格式見 data.js
+const DIRTY_KEY = 'starwish_todos_dirty';   // 舊版的「有修改還沒送出」標記，讀到就轉成 PENDING_KEY
 const LABELS_KEY = 'starwish_labels';
 const AVATAR_STORAGE_KEY = '_sw_avatar';
 const CHARACTER_STORAGE_KEY = '_sw_character';
@@ -74,13 +77,17 @@ function migrateTodo(item) {
         due: item.due || null,
         allDay: item.allDay ?? false,
         timeBucket: item.timeBucket || 'inbox',
-        categories: Array.isArray(item.categories) ? item.categories : [],
+        categories: Array.isArray(item.categories) ? item.categories.filter(c => typeof c === 'string') : [],
         priority: item.priority ?? null,
         status: item.status || (completed ? 'COMPLETED' : 'NEEDS-ACTION'),
         completed,
         percentComplete: item.percentComplete ?? (completed ? 100 : 0),
         rrule: item.rrule || null,
         parentId: item.parentId ?? null,
+        planId: item.planId ?? null,           // 屬於哪個計畫、哪個階段
+        stageId: item.stageId ?? null,
+        estimateMinutes: item.estimateMinutes ?? null,
+        order: Number.isFinite(item.order) ? item.order : null, // 由 persistTodos 依陣列順序填入
         created: item.created || now,
         lastModified: item.lastModified || now,
         gcalCalendarId: item.gcalCalendarId || null,
@@ -88,10 +95,11 @@ function migrateTodo(item) {
         transp: item.transp || 'OPAQUE',
         visibility: item.visibility || 'PRIVATE',
         sequence: item.sequence ?? 0,
-        valarm: Array.isArray(item.valarm) ? item.valarm : [],
+        valarm: Array.isArray(item.valarm) ? item.valarm.filter(a => a && typeof a.trigger === 'string') : [],
         exdate: Array.isArray(item.exdate) ? item.exdate : [],
         recurrenceId: item.recurrenceId || null,
         gcalColorId: item.gcalColorId || null,
+        gcalUpdated: item.gcalUpdated || null,
         completedAt: item.completedAt || null,
     };
 }
@@ -112,12 +120,7 @@ function loadTodos() {
             .filter(item => item && (typeof item.id === 'string' || typeof item.id === 'number')
                 && (typeof item.text === 'string' || typeof item.summary === 'string'))
             .map(migrateTodo);
-        const byId = new Map(loaded.map(item => [String(item.id), item]));
-        loaded.forEach(item => {
-            const parent = item.parentId === null ? null : byId.get(String(item.parentId));
-            if (!parent || parent === item || parent.parentId !== null) item.parentId = null;
-        });
-        return loaded;
+        return StarwishSchema.fixHierarchy(loaded);
     } catch {
         return makeStarterTodos();
     }
@@ -135,6 +138,9 @@ function loadLabels() {
 
 // === 狀態 ===
 let todos = loadTodos();
+let todosOwner = localStorage.getItem(OWNER_KEY);
+let savedTodos = snapshotTodos(); // 上次存檔時的內容，用來找出改了哪些欄位
+let pendingTodos = loadPending();
 let userLabels = loadLabels();
 let undoStack = [];
 let redoStack = [];
@@ -143,6 +149,26 @@ let currentView = 'inbox';
 let activeLabel = userLabels[0] || DEFAULT_LABELS[0];
 let currentEditId = null;
 const listContainers = [...document.querySelectorAll('[data-todo-list]')];
+
+// === 還沒送到雲端的修改 ===
+function snapshotTodos() {
+    return new Map(todos.map(item => [String(item.id), StarwishSchema.stable(item)]));
+}
+
+function loadPending() {
+    try {
+        if (localStorage.getItem(DIRTY_KEY) === '1') return StarwishSchema.markAll({}, todos);
+        return JSON.parse(localStorage.getItem(PENDING_KEY)) || {};
+    } catch { return {}; }
+}
+
+function persistPending() {
+    try {
+        if (Object.keys(pendingTodos).length) localStorage.setItem(PENDING_KEY, JSON.stringify(pendingTodos));
+        else localStorage.removeItem(PENDING_KEY);
+        localStorage.removeItem(DIRTY_KEY);
+    } catch {}
+}
 
 // === Undo / Redo ===
 function recordUndo() {
@@ -174,8 +200,13 @@ function redo() {
 }
 
 function persistTodos() {
+    StarwishSchema.assignOrder(todos);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
-    window.StarwishFirebase?.saveTodos(todos);
+    if (todosOwner) {
+        StarwishSchema.recordChanges(pendingTodos, savedTodos, todos);
+        persistPending();
+        window.StarwishFirebase?.saveTodos(todos, pendingTodos);
+    }
     _scheduleFsPersist();
 }
 
@@ -233,11 +264,14 @@ function _updateFsUI() {
 
 async function _writeFsData() {
     if (!fsHandle || fsHandle === 'lost') return;
+    // 先固定內容與檔案，等待期間登出也不會寫錯資料
+    const handle = fsHandle;
+    const content = JSON.stringify({ version: 1, savedAt: new Date().toISOString(), todos, labels: userLabels }, null, 2);
     try {
-        const perm = await fsHandle.queryPermission({ mode: 'readwrite' });
-        if (perm !== 'granted') { fsHandle = 'lost'; _updateFsUI(); return; }
-        const writable = await fsHandle.createWritable();
-        await writable.write(JSON.stringify({ version: 1, savedAt: new Date().toISOString(), todos, labels: userLabels }, null, 2));
+        const perm = await handle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') { if (fsHandle === handle) { fsHandle = 'lost'; _updateFsUI(); } return; }
+        const writable = await handle.createWritable();
+        await writable.write(content);
         await writable.close();
     } catch (e) { console.warn('[starwish] fs write error', e); }
 }
@@ -288,8 +322,10 @@ async function initFileStorage() {
             // 本機檔案優先 — 覆蓋 localStorage 資料
             const file = await h.getFile();
             const data = JSON.parse(await file.text());
-            if (data && Array.isArray(data.todos)) {
+            // 已和雲端同步過就不再套用檔案，否則較舊的檔案會被當成使用者的修改送上雲端
+            if (data && Array.isArray(data.todos) && !window.StarwishFirebase?.isSynced()) {
                 todos = data.todos.map(migrateTodo);
+                savedTodos = snapshotTodos();
                 if (Array.isArray(data.labels)) userLabels = data.labels.filter(l => typeof l === 'string' && l.trim());
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
                 try { localStorage.setItem(LABELS_KEY, JSON.stringify(userLabels)); } catch {}
@@ -437,6 +473,12 @@ function renderList() {
         const deleteButton = makeButton('task-action delete-action', t('刪除「{s}」', { s: todo.summary }), '×');
 
         row.append(handle, checkbox, text, deleteButton);
+        if (todo.gcalEventId && todo.dtstart && !todo.allDay) {
+            const time = document.createElement('span');
+            time.className = 'item-time';
+            time.textContent = todo.dtstart.slice(11, 16);
+            text.before(time);
+        }
         fragment.append(row);
     });
     container.append(fragment);
@@ -1099,6 +1141,7 @@ function newTodoBase() {
         priority: null,
         status: 'NEEDS-ACTION', completed: false, percentComplete: 0,
         rrule: null, parentId: null,
+        planId: null, stageId: null, estimateMinutes: null,
         created: now, lastModified: now,
         gcalCalendarId: null, gcalEventId: null,
         transp: 'OPAQUE', visibility: 'PRIVATE', sequence: 0,
@@ -1123,27 +1166,13 @@ function addBlankTodoAfter(todoId, listContainer) {
     const currentIndex = todos.findIndex(item => String(item.id) === String(todoId));
     const currentTodo = todos[currentIndex];
     if (!currentTodo) return;
-    const now = new Date().toISOString();
     const blankTodo = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        uid: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}@starwish`,
-        type: 'todo',
         summary: '',
-        description: '', location: '',
-        dtstart: null, dtend: null, due: null, allDay: false,
+        ...newTodoBase(),
         timeBucket: currentTodo.timeBucket,
         categories: [...currentTodo.categories],
-        priority: null,
-        status: 'NEEDS-ACTION',
         completed: currentTodo.completed,
-        percentComplete: 0,
-        rrule: null,
-        parentId: null,
-        created: now, lastModified: now,
-        gcalCalendarId: null, gcalEventId: null,
-        transp: 'OPAQUE', visibility: 'PRIVATE', sequence: 0,
-        valarm: [], exdate: [], recurrenceId: null,
-        gcalColorId: null, completedAt: null,
     };
     recordUndo();
     todos.splice(currentIndex + 1, 0, blankTodo);
@@ -1786,24 +1815,45 @@ function _triggerDownload(blob, filename) {
     setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
 }
 
-function exportJSON() {
-    const dateStr = new Date().toISOString().slice(0, 10);
-    const data = { version: 1, exportedAt: new Date().toISOString(), todos, labels: userLabels };
-    _triggerDownload(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `starwish-${dateStr}.json`);
-    setSettingsStatus(t('已匯出 {n} 筆任務。', { n: todos.length }));
+// 目標、計畫、時間紀錄等存在雲端的資料；讀不到時回傳 null
+async function readCloudCollections() {
+    const names = Object.keys(StarwishSchema.COLLECTIONS);
+    try {
+        const lists = await Promise.all(names.map(name => window.StarwishData.all(name)));
+        return Object.fromEntries(names.map((name, i) => [name, lists[i]]));
+    } catch (e) { console.warn('[starwish] 讀取雲端資料失敗', e); return null; }
 }
 
+async function exportJSON() {
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const cloud = await readCloudCollections();
+    const data = { version: StarwishSchema.SCHEMA_VERSION, exportedAt: new Date().toISOString(), todos, labels: userLabels, ...cloud };
+    _triggerDownload(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `starwish-${dateStr}.json`);
+    setSettingsStatus(cloud ? t('已匯出 {n} 筆任務。', { n: todos.length })
+        : t('已匯出 {n} 筆任務。計畫、時間紀錄、日記等雲端資料讀取失敗，沒有包含在檔案裡。', { n: todos.length }));
+}
+
+// 待辦整份取代（可以復原）；其他資料依 id 新增或更新，不會刪除現有的
 function importJSON(file) {
     const reader = new FileReader();
     reader.onload = e => {
         try {
             const data = JSON.parse(e.target.result);
             if (!Array.isArray(data.todos)) throw new Error(t('格式錯誤'));
+            const imported = [...new Map(data.todos.filter(item => item && item.id != null)
+                .map(item => [String(item.id), migrateTodo(item)])).values()];
             recordUndo();
-            todos = data.todos.map(migrateTodo);
+            todos = StarwishSchema.fixHierarchy(imported);
             if (Array.isArray(data.labels)) { userLabels = data.labels.filter(l => typeof l === 'string' && l.trim()); persistLabels(); }
             persistTodos(); renderList();
             setSettingsStatus(t('已匯入 {n} 筆任務。', { n: todos.length }));
+            Promise.all(Object.keys(StarwishSchema.COLLECTIONS).map(name => {
+                const items = Array.isArray(data[name]) ? data[name].filter(item => item && item.id != null) : [];
+                return items.length ? window.StarwishData.saveAll(name, items) : null;
+            })).catch(err => {
+                console.warn('[starwish] 匯入失敗', err);
+                setSettingsStatus(t('待辦已匯入，但計畫、時間紀錄、日記等資料匯入失敗。'));
+            });
         } catch { setSettingsStatus(t('匯入失敗：格式不正確。')); }
     };
     reader.readAsText(file);
@@ -1873,7 +1923,7 @@ function _parseIcalBlock(block) {
     }
     if (!f['SUMMARY']) return null;
     return migrateTodo({
-        id: Date.now() + Math.floor(Math.random()*10000),
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         uid: f['UID'],
         summary: _icalUnescape(f['SUMMARY']||''),
         description: _icalUnescape(f['DESCRIPTION']||''),
@@ -2463,6 +2513,7 @@ function onLanguageChanged() {
     updateLangLabel();
     updateProPrice();
     applyCharacter();
+    window.StarwishGcal?.onLangChange();
 }
 window.onLangChange = onLanguageChanged;
 
@@ -2562,20 +2613,104 @@ document.querySelector('[data-onboard-theme-confirm]')?.addEventListener('click'
     document.querySelector(sel)?.addEventListener('cancel', e => e.preventDefault());
 });
 
-window.onFirebaseTodosUpdate = function (firebaseTodos) {
-    if (!Array.isArray(firebaseTodos)) return;
-    todos = firebaseTodos
-        .filter(item => item && (typeof item.id === 'string' || typeof item.id === 'number'))
-        .map(migrateTodo);
+// === 帳號與待辦的對應 ===
+// 必須登入才能使用；todosOwner 為 null 時，localStorage 裡的待辦只可能是改版前留下的。
+// 畫面上的待辦屬於 todosOwner。登出時把該帳號的待辦收進自己的
+// 暫存，清空畫面，避免被下一個登入的帳號上傳。
+const stashKey = uid => `${STORAGE_KEY}_${uid}`;
+
+function setTodosOwner(uid) {
+    todosOwner = uid;
+    try {
+        if (uid) localStorage.setItem(OWNER_KEY, uid); else localStorage.removeItem(OWNER_KEY);
+    } catch {}
+    persistPending();
+    window.StarwishGcal?.onOwnerChange();
+}
+
+function replaceTodos(items) {
+    todos = StarwishSchema.fixHierarchy(items);
+    savedTodos = snapshotTodos();
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
     undoStack = [];
     redoStack = [];
     renderList();
     updateHistoryButtons();
+}
+
+// 改版前未登入時留下的待辦（第一次登入時併入，避免遺失），去掉沒改過的歡迎範例
+function getGuestTodos() {
+    const starters = makeStarterTodos();
+    return todos.filter(item => !starters.some(s =>
+        s.id === item.id && s.summary === item.summary && s.completed === item.completed)
+        || todos.some(child => String(child.parentId) === String(item.id)));
+}
+
+function stashOwnerTodos() {
+    try {
+        localStorage.removeItem(STORAGE_KEY); // 先騰出空間，避免容量不足而存不進去
+        localStorage.setItem(stashKey(todosOwner), JSON.stringify({ todos, pending: pendingTodos }));
+    } catch (e) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
+        console.warn('[starwish] 無法暫存登出帳號的待辦', e);
+        return false;
+    }
+    // 連結的本機檔案屬於登出的帳號：寫入最後內容後解除連結，檔案本身保留
+    if (fsHandle) {
+        clearTimeout(_fsPersistTimer);
+        _writeFsData();
+        fsHandle = null;
+        _idbDel();
+        _updateFsUI();
+    }
+    return true;
+}
+
+window.onFirebaseSignedIn = function (uid) {
+    if (todosOwner === uid) return;
+    if (todosOwner) window.onFirebaseSignedOut();
+    const guest = getGuestTodos();
+    let stash = null;
+    try { stash = JSON.parse(localStorage.getItem(stashKey(uid))); } catch {}
+    const stashed = Array.isArray(stash?.todos) ? stash.todos.map(migrateTodo) : null;
+    // 舊版暫存只有 dirty 標記，不知道改了哪些，整份都當成還沒送出
+    pendingTodos = stash?.pending || (stashed && stash.dirty ? StarwishSchema.markAll({}, stashed) : {});
+    StarwishSchema.markAll(pendingTodos, guest);
+    setTodosOwner(uid);
+    if (stashed) {
+        replaceTodos(StarwishSchema.mergeNewest(stashed, guest));
+        try { localStorage.removeItem(stashKey(uid)); } catch {}
+    }
 };
 
-window.onFirebaseFirstLogin = function () {
-    window.StarwishFirebase?.saveTodos(todos);
+window.onFirebaseSignedOut = function () {
+    if (!todosOwner || !stashOwnerTodos()) return;
+    pendingTodos = {};
+    setTodosOwner(null);
+    replaceTodos([]);
+};
+
+// 登入後第一次讀到雲端資料。cloudTodos 為 null 代表雲端什麼都沒有；
+// fresh 代表雲端還不是新格式，要把全部待辦重新寫一次。
+window.onFirebaseInitialSync = function (cloudTodos, fresh) {
+    if (!cloudTodos) StarwishSchema.markAll(pendingTodos, todos);
+    const merged = StarwishSchema.applyPending(cloudTodos || [], todos, pendingTodos, migrateTodo);
+    if (fresh) StarwishSchema.markAll(pendingTodos, merged);
+    replaceTodos(StarwishSchema.sortByOrder(merged));
+    persistTodos();
+};
+
+window.onFirebaseTodosUpdate = function (cloudTodos) {
+    // 還沒送達的修改繼續留在畫面上；用副本，因為送達與否由 onFirebaseSaved 決定
+    const pending = JSON.parse(JSON.stringify(pendingTodos));
+    const merged = StarwishSchema.fixHierarchy(StarwishSchema.sortByOrder(
+        StarwishSchema.applyPending(cloudTodos, todos, pending, migrateTodo)));
+    if (StarwishSchema.stable(merged) !== StarwishSchema.stable(todos)) replaceTodos(merged);
+};
+
+window.onFirebaseSaved = function (sent) {
+    sent.forEach(([id, rev]) => { if (pendingTodos[id]?.rev === rev) delete pendingTodos[id]; });
+    persistPending();
 };
 
 // ════════════════════════════════════════════
@@ -2716,6 +2851,31 @@ function initAuthUI() {
             sfx.open(); profileDialog.showModal();
         });
     });
+
+    // ── 必須登入才能使用 ──
+    let locked = false; // 登入狀態確認前，畫面先由 body.auth-locked 遮住
+    const showGate = () => {
+        // 有其他對話框（語言、首次設定）開著時，等它關閉再顯示登入畫面
+        if (locked && !document.querySelector('dialog[open]')) authDialog.showModal();
+    };
+    window.onFirebaseAuthState = signedIn => {
+        locked = !signedIn;
+        document.body.classList.toggle('auth-locked', locked);
+        if (signedIn) { if (authDialog.open) authDialog.close(); return; }
+        // 清掉上一位使用者輸入的內容
+        authDialog.querySelectorAll('input').forEach(input => { input.value = ''; });
+        authDialog.querySelector('[data-auth-tab="login"]')?.click();
+        [profileDialog, document.querySelector('[data-settings-dialog]'), document.querySelector('[data-chat-dialog]'),
+            document.querySelector('[data-edit-dialog]'), document.querySelector('[data-view-dialog]'),
+            document.querySelector('[data-pro-dialog]')].forEach(d => { if (d?.open) d.close(); });
+        showGate();
+    };
+    authDialog.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
+    document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => setTimeout(showGate)));
+    if (!window.StarwishFirebase) {
+        window.onFirebaseAuthState(false);
+        showAuthError(authDialog.querySelector('[data-auth-error]'), '無法連線到登入服務，請檢查網路後重新整理。');
+    }
 
     // ── 關閉按鈕 ──
     authDialog.querySelector('[data-close-auth]')?.addEventListener('click', () => authDialog.close());

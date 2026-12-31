@@ -15,12 +15,15 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
     <script defer src="i18n.js"></script>
+    <script defer src="data.js"></script>
     <script defer src="firebase.js"></script>
     <script defer src="app.js"></script>
     <script defer src="bgm.js"></script>
+    <script async src="https://accounts.google.com/gsi/client"></script>
+    <script defer src="gcal.js"></script>
     <script defer src="reminders.js"></script>
 </head>
-<body>
+<body class="auth-locked">
     <div id="desktop-ui">
         <div class="pc-app-container">
             <aside class="pc-nav-side" id="pc-nav">
@@ -284,6 +287,17 @@
                 <div class="label-add-row">
                     <input id="label-input" type="text" class="label-add-input" placeholder="新增標籤…">
                     <button type="button" class="secondary-button" id="label-add-btn">新增</button>
+                </div>
+            </div>
+            <div class="settings-section">
+                <div class="field-label" style="margin-top:0">Google 日曆</div>
+                <p class="dialog-hint">連結後，每天會提醒你把當天的行程加進「今天」。語音對話時，行程標題會和其他待辦一起傳給 AI。</p>
+                <div class="fs-status-row">
+                    <span data-gcal-status>尚未連結</span>
+                    <button type="button" class="secondary-button" data-gcal-import>連結 Google 日曆</button>
+                </div>
+                <div class="backup-actions">
+                    <button type="button" class="secondary-button" data-gcal-disconnect hidden>中斷連結</button>
                 </div>
             </div>
             <div class="settings-section">
