@@ -10,6 +10,10 @@
 // A class abstraction for a high DPI-aware Win32 Window. Intended to be
 // inherited from by classes that wish to specialize with custom
 // rendering and input handling
+// 把視窗移到其他視窗前面。鬧鐘是由系統在背景打開程式的，
+// 這時 Windows 不准程式搶走焦點，要先設成最上層再還原才看得到
+void BringToFront(HWND window);
+
 class Win32Window {
  public:
   struct Point {

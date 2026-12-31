@@ -120,6 +120,13 @@ Win32Window::~Win32Window() {
   Destroy();
 }
 
+void BringToFront(HWND window) {
+  const UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW;
+  ::SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags);
+  ::SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+  ::SetForegroundWindow(window);
+}
+
 bool Win32Window::Create(const std::wstring& title,
                          const Point& origin,
                          const Size& size) {
@@ -134,11 +141,20 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  // 放在螢幕正中間；小螢幕放不下時縮到剛好，不蓋到工作列
+  MONITORINFO info = {sizeof(MONITORINFO)};
+  GetMonitorInfo(monitor, &info);
+  const int work_width = info.rcWork.right - info.rcWork.left;
+  const int work_height = info.rcWork.bottom - info.rcWork.top;
+  int width = Scale(size.width, scale_factor);
+  int height = Scale(size.height, scale_factor);
+  if (width > work_width) width = work_width;
+  if (height > work_height) height = work_height;
+
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
-      nullptr, nullptr, GetModuleHandle(nullptr), this);
+      info.rcWork.left + (work_width - width) / 2,
+      info.rcWork.top + (work_height - height) / 2, width, height, nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
     return false;
@@ -150,7 +166,9 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  const bool shown = ShowWindow(window_handle_, SW_SHOWNORMAL);
+  BringToFront(window_handle_);
+  return shown;
 }
 
 // static

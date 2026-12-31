@@ -20,6 +20,16 @@ flutter build apk --release
 
 沒有這個檔案時會用 debug 金鑰，裝不進已經安裝正式版的手機，Google 登入也不會過。
 
+## 打包 Windows
+
+Windows 版只能在 Windows 上編譯。推送到 PR 分支後，GitHub Actions 的「Flutter Windows」會打包 `StarwishSetup.exe`，並實際安裝、開啟、測試鬧鐘。
+
+Google 登入需要「電腦版應用程式」的 OAuth 用戶端，編譯時用 `--dart-define=GOOGLE_DESKTOP_CLIENT_ID=…` 和 `GOOGLE_DESKTOP_CLIENT_SECRET=…` 帶入；沒有的話只能用電子郵件登入。
+
+## 提醒與鬧鐘
+
+存在待辦的 `valarm`，和網頁版相同；`action` 是 `DISPLAY`（通知）或 `AUDIO`（鬧鐘）。時間到由系統執行，不需要開著程式：Android 用精準鬧鐘，Windows 用排程通知和工作排程器的「Starwish Alarm」。
+
 ## 從網頁版更新
 
 ```sh

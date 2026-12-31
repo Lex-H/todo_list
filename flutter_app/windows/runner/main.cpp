@@ -13,10 +13,7 @@ void ShowRunningWindow() {
   HWND window = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", kTitle);
   if (window == nullptr) return;
   if (::IsIconic(window)) ::ShowWindow(window, SW_RESTORE);
-  const UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW;
-  ::SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags);
-  ::SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
-  ::SetForegroundWindow(window);
+  BringToFront(window);
 }
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
