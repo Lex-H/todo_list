@@ -43,32 +43,70 @@
     let currentUser    = null;
     let unsubscribe    = null;
     let saveTimer      = null;
-    let lastSavedJson  = null;
+    let pendingTodos   = null;
+    let lastSavedKey   = null;
+    let synced         = false; // 這次登入是否已和雲端完成第一次同步
 
     function todosDoc() {
         return db.collection('users').doc(currentUser.uid).collection('data').doc('todos');
     }
 
-    function startListening() {
+    // Firestore 回傳的欄位順序和本機不同，比對前先固定順序
+    function itemsKey(items) {
+        return JSON.stringify(items.map(item => Object.keys(item).sort().map(key => [key, item[key]])));
+    }
+
+    function stopListening() {
         if (unsubscribe) { unsubscribe(); unsubscribe = null; }
-        unsubscribe = todosDoc().onSnapshot(snapshot => {
-            if (!snapshot.exists) {
-                // 第一次登入，Firestore 是空的：把本機資料上傳
-                if (typeof window.onFirebaseFirstLogin === 'function') {
-                    window.onFirebaseFirstLogin();
-                }
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        pendingTodos = null;
+        lastSavedKey = null;
+        synced = false;
+    }
+
+    function startListening() {
+        unsubscribe = todosDoc().onSnapshot({ includeMetadataChanges: true }, snapshot => {
+            if (snapshot.metadata.hasPendingWrites) return; // 自己剛寫入、還沒送達的版本
+            if (!synced) {
+                // 離線時的空結果不代表雲端沒有資料，等伺服器回覆後才合併
+                if (snapshot.metadata.fromCache) return;
+                const items = snapshot.exists ? snapshot.data()?.items : null;
+                if (snapshot.exists && !Array.isArray(items)) return;
+                synced = true;
+                if (items) lastSavedKey = itemsKey(items);
+                window.onFirebaseInitialSync?.(items);
                 return;
             }
-            const data = snapshot.data();
-            if (!Array.isArray(data?.items)) return;
-            const json = JSON.stringify(data.items);
-            if (json === lastSavedJson) return; // 自己寫入的，不觸發更新
-            if (typeof window.onFirebaseTodosUpdate === 'function') {
-                window.onFirebaseTodosUpdate(data.items);
-            }
+            const items = snapshot.data()?.items;
+            if (!Array.isArray(items)) return;
+            if (saveTimer) return; // 本機有更新的修改正要送出
+            const key = itemsKey(items);
+            if (key === lastSavedKey) return; // 內容沒變，不觸發更新
+            lastSavedKey = key;
+            window.onFirebaseTodosUpdate?.(items);
         }, error => {
             console.warn('[Firebase] 監聽失敗：', error.message);
         });
+    }
+
+    async function flushSave() {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        const items = pendingTodos;
+        pendingTodos = null;
+        if (!items || !currentUser) return;
+        const uid = currentUser.uid;
+        try {
+            lastSavedKey = itemsKey(items);
+            await todosDoc().set({
+                items,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            if (!pendingTodos && currentUser?.uid === uid) window.onFirebaseSaved?.();
+        } catch (err) {
+            console.warn('[Firebase] 儲存失敗：', err.message);
+        }
     }
 
     function updateAuthUI(user) {
@@ -82,24 +120,34 @@
         document.querySelectorAll('[data-profile-nav-name]').forEach(el => {
             el.textContent = user ? (user.displayName?.split(' ')[0] || '會員') : '';
         });
+        document.querySelectorAll('[data-open-profile] [data-profile-photo]').forEach(el => {
+            el.src = user?.photoURL || '';
+            el.hidden = !user?.photoURL;
+        });
     }
 
-    auth.onAuthStateChanged(user => {
-        currentUser = user;
-        updateAuthUI(user);
-        if (user) {
-            startListening();
-        } else {
-            if (unsubscribe) { unsubscribe(); unsubscribe = null; }
-        }
+    // 等 app.js 載入完成再監聽，確保下面的 callback 都已定義
+    document.addEventListener('DOMContentLoaded', () => {
+        auth.onAuthStateChanged(user => {
+            stopListening();
+            currentUser = user;
+            updateAuthUI(user);
+            if (user) {
+                window.onFirebaseSignedIn?.(user.uid);
+                startListening();
+            } else {
+                window.onFirebaseSignedOut?.();
+            }
+        });
     });
 
     window.StarwishFirebase = {
         signIn() {
             return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
         },
-        signOut() {
-            lastSavedJson = null;
+        async signOut() {
+            // 先送出最後的修改；離線時最多等 3 秒，沒送出的會留在本機，下次登入再合併
+            await Promise.race([flushSave(), new Promise(resolve => setTimeout(resolve, 3000))]);
             return auth.signOut();
         },
         getIdToken() {
@@ -135,20 +183,11 @@
             };
         },
         saveTodos(todos) {
-            if (!currentUser) return;
+            // 第一次同步完成前不寫入，避免蓋掉還沒讀到的雲端資料
+            if (!currentUser || !synced) return;
+            pendingTodos = todos.map(item => ({ ...item }));
             clearTimeout(saveTimer);
-            saveTimer = setTimeout(async () => {
-                try {
-                    const json = JSON.stringify(todos);
-                    lastSavedJson = json;
-                    await todosDoc().set({
-                        items: todos,
-                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-                } catch (err) {
-                    console.warn('[Firebase] 儲存失敗：', err.message);
-                }
-            }, 400);
+            saveTimer = setTimeout(flushSave, 400);
         }
     };
 
@@ -161,7 +200,7 @@
             });
         }
         if (event.target.closest('[data-firebase-logout]')) {
-            if (window.confirm(t('確定要登出嗎？資料仍保留在本機。'))) {
+            if (window.confirm(t('確定要登出嗎？你的待辦會先收起來，重新登入後會再出現。'))) {
                 document.querySelector('[data-profile-dialog]')?.close();
                 window.StarwishFirebase.signOut();
             }

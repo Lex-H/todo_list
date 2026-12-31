@@ -671,6 +671,7 @@ body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
 /* === Settings 帳號列 === */
 .settings-account { padding: 2px 0 4px; }
 .account-login-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-color); transition: background .15s; }
+.account-login-row[hidden] { display: none; }
 .account-login-row:hover { background: var(--hover-bg); }
 .account-icon { font-size: 28px; width: 40px; height: 40px; display: grid; place-items: center; flex: 0 0 auto; }
 .account-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border-color); flex: 0 0 auto; }

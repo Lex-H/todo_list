@@ -1,5 +1,7 @@
 // === 常數與儲存 ===
 const STORAGE_KEY = 'starwish_todos';
+const OWNER_KEY = 'starwish_todos_owner';   // 目前待辦屬於哪個帳號
+const DIRTY_KEY = 'starwish_todos_dirty';   // 有修改還沒送到雲端
 const LABELS_KEY = 'starwish_labels';
 const AVATAR_STORAGE_KEY = '_sw_avatar';
 const CHARACTER_STORAGE_KEY = '_sw_character';
@@ -135,6 +137,8 @@ function loadLabels() {
 
 // === 狀態 ===
 let todos = loadTodos();
+let todosOwner = localStorage.getItem(OWNER_KEY);
+let todosDirty = localStorage.getItem(DIRTY_KEY) === '1';
 let userLabels = loadLabels();
 let undoStack = [];
 let redoStack = [];
@@ -175,6 +179,7 @@ function redo() {
 
 function persistTodos() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
+    if (todosOwner) setTodosDirty(true);
     window.StarwishFirebase?.saveTodos(todos);
     _scheduleFsPersist();
 }
@@ -233,11 +238,14 @@ function _updateFsUI() {
 
 async function _writeFsData() {
     if (!fsHandle || fsHandle === 'lost') return;
+    // 先固定內容與檔案，等待期間登出也不會寫錯資料
+    const handle = fsHandle;
+    const content = JSON.stringify({ version: 1, savedAt: new Date().toISOString(), todos, labels: userLabels }, null, 2);
     try {
-        const perm = await fsHandle.queryPermission({ mode: 'readwrite' });
-        if (perm !== 'granted') { fsHandle = 'lost'; _updateFsUI(); return; }
-        const writable = await fsHandle.createWritable();
-        await writable.write(JSON.stringify({ version: 1, savedAt: new Date().toISOString(), todos, labels: userLabels }, null, 2));
+        const perm = await handle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') { if (fsHandle === handle) { fsHandle = 'lost'; _updateFsUI(); } return; }
+        const writable = await handle.createWritable();
+        await writable.write(content);
         await writable.close();
     } catch (e) { console.warn('[starwish] fs write error', e); }
 }
@@ -2562,9 +2570,28 @@ document.querySelector('[data-onboard-theme-confirm]')?.addEventListener('click'
     document.querySelector(sel)?.addEventListener('cancel', e => e.preventDefault());
 });
 
-window.onFirebaseTodosUpdate = function (firebaseTodos) {
-    if (!Array.isArray(firebaseTodos)) return;
-    todos = firebaseTodos
+// === 帳號與待辦的對應 ===
+// 畫面上的待辦屬於 todosOwner（null = 未登入）。登出時把該帳號的待辦收進自己的
+// 暫存，清空畫面，避免被下一個登入的帳號上傳。
+const stashKey = uid => `${STORAGE_KEY}_${uid}`;
+
+function setTodosOwner(uid, dirty) {
+    todosOwner = uid;
+    try {
+        if (uid) localStorage.setItem(OWNER_KEY, uid); else localStorage.removeItem(OWNER_KEY);
+    } catch {}
+    setTodosDirty(dirty);
+}
+
+function setTodosDirty(dirty) {
+    todosDirty = dirty;
+    try {
+        if (dirty) localStorage.setItem(DIRTY_KEY, '1'); else localStorage.removeItem(DIRTY_KEY);
+    } catch {}
+}
+
+function replaceTodos(items) {
+    todos = items
         .filter(item => item && (typeof item.id === 'string' || typeof item.id === 'number'))
         .map(migrateTodo);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
@@ -2572,11 +2599,77 @@ window.onFirebaseTodosUpdate = function (firebaseTodos) {
     redoStack = [];
     renderList();
     updateHistoryButtons();
+}
+
+// 依 id 合併，兩邊都有時取較新的，時間相同則以 base 為準
+function mergeTodos(base, extra) {
+    const merged = new Map(base.map(item => [String(item.id), item]));
+    extra.forEach(item => {
+        const existing = merged.get(String(item.id));
+        if (!existing || (item.lastModified || '') > (existing.lastModified || '')) merged.set(String(item.id), item);
+    });
+    return [...merged.values()].map(item =>
+        item.parentId != null && !merged.has(String(item.parentId)) ? { ...item, parentId: null } : item);
+}
+
+// 未登入時的待辦，去掉沒改過的歡迎範例
+function getGuestTodos() {
+    const starters = makeStarterTodos();
+    return todos.filter(item => !starters.some(s =>
+        s.id === item.id && s.summary === item.summary && s.completed === item.completed)
+        || todos.some(child => String(child.parentId) === String(item.id)));
+}
+
+function stashOwnerTodos() {
+    try {
+        localStorage.removeItem(STORAGE_KEY); // 先騰出空間，避免容量不足而存不進去
+        localStorage.setItem(stashKey(todosOwner), JSON.stringify({ todos, dirty: todosDirty }));
+    } catch (e) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
+        console.warn('[starwish] 無法暫存登出帳號的待辦', e);
+        return false;
+    }
+    // 連結的本機檔案屬於登出的帳號：寫入最後內容後解除連結，檔案本身保留
+    if (fsHandle) {
+        clearTimeout(_fsPersistTimer);
+        _writeFsData();
+        fsHandle = null;
+        _idbDel();
+        _updateFsUI();
+    }
+    return true;
+}
+
+window.onFirebaseSignedIn = function (uid) {
+    if (todosOwner === uid) return;
+    if (todosOwner) window.onFirebaseSignedOut();
+    const guest = getGuestTodos();
+    let stash = null;
+    try { stash = JSON.parse(localStorage.getItem(stashKey(uid))); } catch {}
+    const stashed = Array.isArray(stash?.todos) ? stash.todos : null;
+    setTodosOwner(uid, !stashed || Boolean(stash.dirty) || guest.length > 0);
+    if (stashed) {
+        replaceTodos(mergeTodos(stashed, guest));
+        try { localStorage.removeItem(stashKey(uid)); } catch {}
+    }
 };
 
-window.onFirebaseFirstLogin = function () {
+window.onFirebaseSignedOut = function () {
+    if (!todosOwner || !stashOwnerTodos()) return;
+    setTodosOwner(null, false);
+    replaceTodos([]);
+};
+
+// 登入後第一次讀到雲端資料；cloudTodos 為 null 代表雲端還沒有資料
+window.onFirebaseInitialSync = function (cloudTodos) {
+    if (cloudTodos && !todosDirty) { replaceTodos(cloudTodos); return; }
+    if (cloudTodos) replaceTodos(mergeTodos(cloudTodos, getGuestTodos()));
+    setTodosDirty(true);
     window.StarwishFirebase?.saveTodos(todos);
 };
+
+window.onFirebaseTodosUpdate = replaceTodos;
+window.onFirebaseSaved = () => setTodosDirty(false);
 
 // ════════════════════════════════════════════
 // 音效引擎 (SoundEngine)
