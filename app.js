@@ -94,6 +94,7 @@ function migrateTodo(item) {
         exdate: Array.isArray(item.exdate) ? item.exdate : [],
         recurrenceId: item.recurrenceId || null,
         gcalColorId: item.gcalColorId || null,
+        gcalUpdated: item.gcalUpdated || null,
         completedAt: item.completedAt || null,
     };
 }
@@ -445,6 +446,12 @@ function renderList() {
         const deleteButton = makeButton('task-action delete-action', t('刪除「{s}」', { s: todo.summary }), '×');
 
         row.append(handle, checkbox, text, deleteButton);
+        if (todo.gcalEventId && todo.dtstart && !todo.allDay) {
+            const time = document.createElement('span');
+            time.className = 'item-time';
+            time.textContent = todo.dtstart.slice(11, 16);
+            text.before(time);
+        }
         fragment.append(row);
     });
     container.append(fragment);
@@ -2471,6 +2478,7 @@ function onLanguageChanged() {
     updateLangLabel();
     updateProPrice();
     applyCharacter();
+    window.StarwishGcal?.onLangChange();
 }
 window.onLangChange = onLanguageChanged;
 
@@ -2581,6 +2589,7 @@ function setTodosOwner(uid, dirty) {
         if (uid) localStorage.setItem(OWNER_KEY, uid); else localStorage.removeItem(OWNER_KEY);
     } catch {}
     setTodosDirty(dirty);
+    window.StarwishGcal?.onOwnerChange();
 }
 
 function setTodosDirty(dirty) {
