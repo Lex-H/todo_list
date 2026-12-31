@@ -147,7 +147,9 @@ let undoStack = [];
 let redoStack = [];
 let activeEditInput = null;
 let currentView = 'inbox';
-let activeLabel = userLabels[0] || DEFAULT_LABELS[0];
+// 「全部」不是使用者標籤，用 Symbol 以免和自訂的同名標籤混在一起
+const ALL_LABELS = Symbol('all-labels');
+let activeLabel = ALL_LABELS;
 let currentEditId = null;
 const listContainers = [...document.querySelectorAll('[data-todo-list]')];
 
@@ -357,7 +359,7 @@ function getOrderedTodos() {
 
 function filterByView(orderedList) {
     const rootFilter = currentView === 'labels'
-        ? t => t.parentId === null && t.categories.includes(activeLabel)
+        ? t => t.parentId === null && (activeLabel === ALL_LABELS || t.categories.includes(activeLabel))
         : t => t.parentId === null && StarwishDates.bucketOf(t) === currentView;
     const matchingRootIds = new Set(orderedList.filter(rootFilter).map(t => String(t.id)));
     return orderedList.filter(t =>
@@ -369,8 +371,8 @@ function filterByView(orderedList) {
 // === 視圖切換 ===
 function switchView(view) {
     currentView = view;
-    if (view === 'labels' && !userLabels.includes(activeLabel)) {
-        activeLabel = userLabels[0] || DEFAULT_LABELS[0];
+    if (view === 'labels' && activeLabel !== ALL_LABELS && !userLabels.includes(activeLabel)) {
+        activeLabel = ALL_LABELS;
     }
     renderNavActive();
     renderList();
@@ -416,11 +418,11 @@ function renderLabelBar(parent) {
     if (currentView !== 'labels') return;
     const bar = document.createElement('div');
     bar.className = 'label-bar';
-    userLabels.forEach(label => {
+    [ALL_LABELS, ...userLabels].forEach(label => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `label-bar-btn${label === activeLabel ? ' active' : ''}`;
-        btn.textContent = t(label);
+        btn.textContent = t(label === ALL_LABELS ? '全部' : label);
         btn.addEventListener('click', () => switchLabel(label));
         bar.append(btn);
     });
@@ -445,7 +447,9 @@ function renderList() {
         const empty = document.createElement('p');
         empty.className = 'empty-state';
         empty.textContent = currentView === 'labels'
-            ? t('「{label}」目前沒有任何待辦事項。', { label: t(activeLabel) })
+            ? (activeLabel === ALL_LABELS
+                ? t('目前沒有任何待辦事項。')
+                : t('「{label}」目前沒有任何待辦事項。', { label: t(activeLabel) }))
             : t(EMPTY_STATE_MSG[currentView] || '這個視圖目前是空的。');
         container.append(empty);
         return;
@@ -1157,7 +1161,7 @@ viewDialog?.querySelector('[data-view-to-edit]')?.addEventListener('click', () =
 function newTodoBase() {
     const now = new Date().toISOString();
     const timeBucket = currentView === 'labels' ? 'inbox' : (currentView in TIME_BUCKET_LABELS ? currentView : 'inbox');
-    const categories = currentView === 'labels' ? [activeLabel] : [];
+    const categories = currentView === 'labels' && activeLabel !== ALL_LABELS ? [activeLabel] : [];
     return {
         uid: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}@starwish`,
         type: 'todo',
@@ -1465,7 +1469,7 @@ function deleteLabel(label) {
     if (!window.confirm(t('確定要刪除標籤「{l}」嗎？此操作無法復原。', { l: t(label) }))) return;
     if (!window.confirm(t('再次確認：永久刪除標籤「{l}」。要繼續嗎？', { l: t(label) }))) return;
     userLabels = userLabels.filter(l => l !== label);
-    if (activeLabel === label) activeLabel = userLabels[0] || '';
+    if (activeLabel === label) activeLabel = ALL_LABELS;
     persistLabels();
     renderLabelsInSettings();
     if (currentView === 'labels') renderList();
