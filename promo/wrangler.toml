@@ -1,0 +1,5 @@
+name = "starwish-promo"
+compatibility_date = "2024-11-01"
+
+[assets]
+directory = "."

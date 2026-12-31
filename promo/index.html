@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<title>星願清單</title>
+<meta name="claude:search" content="星願清單的宣傳網站。訪客先從星瞳、墨辰、麻糬三位 AI 夥伴中選一位，整個網站會換成對應的風格：藍天美少女遊戲、酒紅乙女遊戲、白底經典款。每一頁都能試玩與夥伴的示範對話，再前往 app。Anime-style landing page for a voice AI to-do list app.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="會說話的待辦清單。選一位 AI 夥伴，用說的就能新增、修改、整理每天的事。">
+<meta property="og:title" content="星願清單：選一位 AI 夥伴，陪你過今天">
+<meta property="og:description" content="會說話的待辦清單。用說的就能新增、修改、整理每天的事。">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/cat-s.webp">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@400;600;900&family=WDXL+Lubrifont+TC&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 選角入口 -->
+<main class="world pick" id="view-pick">
+  <header>
+    <h1>今天，想讓誰陪你？</h1>
+    <p>星願清單是一份會說話的待辦清單。選一位夥伴，看看你們會怎麼相處。</p>
+  </header>
+  <nav class="doors" aria-label="選擇 AI 夥伴">
+    <a class="door d-girl" href="#girl">
+      <img src="assets/girl.webp" alt="星瞳，戴白色貝雷帽、對你揮手的女孩">
+      <span class="tag"><strong>星瞳</strong><span>像朋友一樣，陪你把任務清光</span><b>跟星瞳走</b></span>
+    </a>
+    <a class="door d-boy" href="#boy">
+      <img src="assets/boy.webp" alt="墨辰，穿深色西裝、坐在皮椅上的男人">
+      <span class="tag"><strong>墨辰</strong><span>話不多，但你說的他都記得</span><b>交給墨辰</b></span>
+    </a>
+    <a class="door d-cat" href="#cat">
+      <img src="assets/cat.webp" alt="麻糬，舉起手掌的白貓">
+      <span class="tag"><strong>麻糬</strong><span>愛撒嬌的貓，做事不馬虎</span><b>抱走麻糬</b></span>
+    </a>
+  </nav>
+</main>
+
+<!-- 星瞳 -->
+<main class="world girl" id="view-girl" hidden>
+  <header class="top">
+    <a class="logo" href="#pick">星願清單</a>
+    <nav class="swap" aria-label="換夥伴"></nav>
+    <a class="go" href="https://lex-h.github.io/todo_list/" target="_blank" rel="noopener">開始使用</a>
+  </header>
+
+  <section class="scene">
+    <img class="hero-pic" src="assets/girl.webp" alt="星瞳在藍天下抬手對你笑">
+    <div class="scene-in">
+      <h1>今天的每日任務，<br>她陪你一起解</h1>
+      <p class="lead">報告、打工、社團、想追的新番。跟星瞳說一聲，她就幫你記進清單。</p>
+      <div class="vn" data-demo="girl">
+        <span class="plate">星瞳</span>
+        <p class="line" aria-live="polite">你來啦！今天有什麼要做的？說給我聽，我來記。</p>
+        <div class="choices"></div>
+        <small>示範對話。在 app 裡點她的頭像開始說話，再點一次送出。</small>
+      </div>
+    </div>
+  </section>
+
+  <section class="quest band">
+    <div class="phone" data-app="girl"></div>
+    <div>
+      <h2>說一句話，任務欄就更新</h2>
+      <p>上面的選項按下去，清單會跟著變。她會處理一句話裡的好幾件事，聽不清楚是哪一項時會先問你，不會亂改。</p>
+      <ul class="skills">
+        <li><b>語音指令</b>新增、修改、刪除、搜尋，動口就好。</li>
+        <li><b>任務分區</b>今天、本周、本月、其他。還沒想好的先丟進蒐集箱。</li>
+        <li><b>行程匯入</b>把 Google 日曆當天的行程放進今天的待辦。</li>
+        <li><b>專注音樂</b>星夜、晨光、雨聲，三首輪著陪你。</li>
+        <li><b>雙平台接關</b>手機記的，回到電腦前登入就能接著做。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="status band">
+    <div class="card">
+      <img src="assets/girl.webp" alt="" loading="lazy">
+      <dl>
+        <dt>名字</dt><dd>星瞳</dd>
+        <dt>個性</dt><dd>親切、有精神，說話像認識很久的朋友</dd>
+        <dt>聲音</dt><dd>可愛溫暖的女聲</dd>
+        <dt>她會說</dt><dd>「先做一件就好，我在旁邊。」</dd>
+      </dl>
+    </div>
+    <div class="patch">
+      <h2>正在開發的更新</h2>
+      <ul>
+        <li><b>星星與等級</b>完成任務累積星星，點亮星座。</li>
+        <li><b>目標攻略</b>說出大目標，她陪你拆成每天的小任務。</li>
+        <li><b>AI 日記</b>睡前聊幾句，幫你留下今天。</li>
+        <li><b>任務提醒</b>時間到了推播通知你。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="end band">
+    <h2>她已經在等你開第一個任務了</h2>
+    <a class="go big" href="https://lex-h.github.io/todo_list/" target="_blank" rel="noopener">和星瞳開始今天</a>
+    <p>用瀏覽器就能開啟，免費註冊。</p>
+  </section>
+  <footer class="foot band"></footer>
+</main>
+
+<!-- 墨辰 -->
+<main class="world boy" id="view-boy" hidden>
+  <header class="top">
+    <a class="logo" href="#pick">星願清單</a>
+    <nav class="swap" aria-label="換夥伴"></nav>
+    <a class="go" href="https://lex-h.github.io/todo_list/" target="_blank" rel="noopener">赴約</a>
+  </header>
+
+  <section class="scene">
+    <img class="hero-pic" src="assets/boy.webp" alt="墨辰坐在皮椅上看著你">
+    <div class="scene-in">
+      <h1><span>你負責好好生活，</span><span>其他的交給我。</span></h1>
+      <div class="intro">
+        <p>要記的事太多了，不必都放在心上。說給墨辰聽，他會一件一件替你收好。</p>
+        <a class="go big" href="https://lex-h.github.io/todo_list/" target="_blank" rel="noopener">讓他陪你過今天</a>
+        <a class="quiet" href="#boy-talk">先和他說句話</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="talk band" id="boy-talk">
+    <div class="thread" data-demo="boy">
+      <div class="who"><img src="assets/boy-s.webp" alt=""><span><b>墨辰</b><br>示範對話</span></div>
+      <div class="log" aria-live="polite"><p class="him">忙了一天？說吧，我聽著。</p></div>
+      <div class="choices"></div>
+    </div>
+    <div class="aside">
+      <h2>你說過的，他都記得</h2>
+      <p>不用打字，也不用想格式。點一下他的頭像開始說，一句話裡有幾件事，他就記幾件。要改、要刪、要找，也是說一聲就好。</p>
+      <div class="phone" data-app="boy"></div>
+    </div>
+  </section>
+
+  <section class="day band">
+    <h2>有他在的一天</h2>
+    <ol>
+      <li><time>早晨</time><h3>「今天的行程，我看過了。」</h3><p>匯入 Google 日曆，當天的會議和約會直接排進今天的待辦。</p></li>
+      <li><time>午休</time><h3>「先放我這裡。」</h3><p>突然想到、還沒空處理的事，先收進蒐集箱，之後再分到今天、本周或本月。</p></li>
+      <li><time>傍晚</time><h3>「專心，我不吵你。」</h3><p>打開背景音樂，讓星夜、晨光或雨聲陪你做完最後一段。</p></li>
+      <li><time>睡前</time><h3>「剩下的，明天再說。」</h3><p>換到手機登入同一個帳號，看一眼明天，就可以去睡了。</p></li>
+    </ol>
+  </section>
+
+  <section class="letter band">
+    <div class="paper">
+      <h2>之後，他還想陪你做這些事</h2>
+      <p>睡前聽你說說今天，替你寫成<b>日記</b>。</p>
+      <p>陪你把一直想做的事，拆成<b>每天走得到的計畫</b>。</p>
+      <p>約定的時間到了，<b>提醒</b>你一聲。</p>
+      <p>你每完成一件事，就替你點亮<b>一顆星</b>。</p>
+      <p class="sign">墨辰</p>
+      <small>以上功能正在開發中。</small>
+    </div>
+    <div class="close">
+      <img src="assets/boy.webp" alt="" loading="lazy">
+      <p>「別讓我等太久。」</p>
+      <a class="go big" href="https://lex-h.github.io/todo_list/" target="_blank" rel="noopener">現在就去見他</a>
+      <small>用瀏覽器就能開啟，免費註冊。</small>
+    </div>
+  </section>
+  <footer class="foot band"></footer>
+</main>
+
+<!-- 麻糬 -->
+<main class="world cat" id="view-cat" hidden>
+  <header class="top">
+    <a class="logo" href="#pick">星願清單</a>
+    <nav class="swap" aria-label="換夥伴"></nav>
+    <a class="go" href="https://lex-h.github.io/todo_list/" target="_blank" rel="noopener">免費開始</a>
+  </header>
+
+  <section class="hero band">
+    <h1>待辦清單，現在有貓了</h1>
+    <p class="lead">說出要做的事，麻糬幫你記好、排好。你只要記得摸摸牠。</p>
+    <a class="go big" href="https://lex-h.github.io/todo_list/" target="_blank" rel="noopener">免費開始使用</a>
+    <div class="perch">
+      <img src="assets/cat.webp" alt="麻糬舉起手掌跟你打招呼">
+      <div class="desk" data-demo="cat">
+        <div class="phone" data-app="cat"></div>
+        <div class="chat">
+          <p class="line" aria-live="polite">喵。今天要做什麼？跟我說。</p>
+          <div class="choices"></div>
+          <small>示範對話。在 app 裡點麻糬的頭像開始說話，再點一次送出。</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="feat band">
+    <h2>簡單，所以每天都會用</h2>
+    <div class="three">
+      <article><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 14h40a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H30L18 56V46h-6a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z"/><path d="M20 26v8M28 22v16M36 25v10M44 28v4"/></svg><h3>用說的就好</h3><p>一句話可以新增好幾件事，也可以修改、刪除、搜尋。</p></article>
+      <article><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="12" width="48" height="44" rx="7"/><path d="M8 25h48M21 7v10M43 7v10M21 40l8 8 15-16"/></svg><h3>今天一眼看完</h3><p>依今天、本周、本月分好，也能匯入 Google 日曆當天的行程。</p></article>
+      <article><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="5" y="12" width="42" height="30" rx="5"/><path d="M18 52h14M25 42v10"/><rect x="40" y="26" width="19" height="32" rx="5"/><path d="M47 52h5"/></svg><h3>手機電腦都能開</h3><p>不用安裝。登入同一個帳號，在哪裡都能接著做。</p></article>
+    </div>
+  </section>
+
+  <section class="learn band">
+    <div>
+      <h2>麻糬還在學的事</h2>
+      <p>這些功能正在開發中，學會了就會出現在 app 裡。</p>
+    </div>
+    <ul><li>到時間叫你</li><li>月曆與週曆</li><li>時間紀錄</li><li>AI 日記</li><li>目標計畫</li><li>星星與等級</li></ul>
+  </section>
+
+  <section class="faq band">
+    <h2>常見問題</h2>
+    <div>
+      <details open><summary>要付費嗎？</summary><p>可以免費使用，免費版含廣告。AI 語音每天有免費次數，也可以在設定填入自己的 Gemini API Key。</p></details>
+      <details><summary>需要下載嗎？</summary><p>不用。手機和電腦都是用瀏覽器打開，以電子信箱或 Google 帳號登入。</p></details>
+      <details><summary>選了麻糬，之後可以換嗎？</summary><p>可以。在 app 的設定裡隨時能換成星瞳或墨辰，麻糬不會生氣太久。</p></details>
+    </div>
+  </section>
+
+  <section class="end band">
+    <h2>帶麻糬回家吧</h2>
+    <a class="go big" href="https://lex-h.github.io/todo_list/" target="_blank" rel="noopener">免費開始使用</a>
+  </section>
+  <footer class="foot band"></footer>
+</main>
+
+<script src="promo.js"></script>
+</body>
+</html>
