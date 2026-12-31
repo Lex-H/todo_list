@@ -1395,7 +1395,6 @@ const CHAT_HISTORY_DAYS = 3;
 // 部署 Firebase Function 後，把下方空字串換成你的 Function URL
 // 格式：https://geminiproxy-XXXXXXXX-de.a.run.app
 const GEMINI_PROXY_URL = 'https://asia-east1-todo-list-launch-test.cloudfunctions.net/geminiProxy';
-const DAILY_PROXY_LIMIT = 10;
 const settingsDialog = document.querySelector('[data-settings-dialog]');
 const chatDialog = document.querySelector('[data-chat-dialog]');
 const keyInput = document.querySelector('#api-key-input');
@@ -2094,34 +2093,23 @@ async function geminiRequest(url, key, body) {
     return data;
 }
 
-function getProxyUsageKey() {
-    return `starwish_proxy_usage_${new Date().toISOString().slice(0, 10)}`;
-}
-function getProxyUsageCount() {
-    return parseInt(localStorage.getItem(getProxyUsageKey()) || '0', 10);
-}
-function checkAndIncrProxyUsage() {
-    if (localStorage.getItem(AI_UNLIMITED_KEY) === '1') return true;
-    const key = getProxyUsageKey();
-    const count = parseInt(localStorage.getItem(key) || '0', 10);
-    if (count >= DAILY_PROXY_LIMIT) return false;
-    localStorage.setItem(key, String(count + 1));
-    return true;
-}
 function updateProxyUsageUI() {
     const el = document.querySelector('[data-proxy-remaining]');
     if (!el) return;
     if (!GEMINI_PROXY_URL || localStorage.getItem(API_KEY_STORAGE)) { el.hidden = true; return; }
     el.hidden = false;
-    const used = getProxyUsageCount();
-    const remaining = Math.max(0, DAILY_PROXY_LIMIT - used);
-    el.textContent = t('今日免費次數剩餘：{n} 次（共 {max} 次）', { n: remaining, max: DAILY_PROXY_LIMIT });
+    const { remaining, total } = StarwishQuota.status();
+    el.textContent = t('今日免費次數剩餘：{n} 次（共 {max} 次）', { n: remaining, max: total });
+}
+// 這一輪能不能用免費額度：自己有 Key、管理員開了無限制，或還有次數
+function hasAiQuota() {
+    if (localStorage.getItem(API_KEY_STORAGE) || !GEMINI_PROXY_URL) return true;
+    return localStorage.getItem(AI_UNLIMITED_KEY) === '1' || StarwishQuota.status().remaining > 0;
+}
+function quotaUsedUpMessage() {
+    return t('今日免費次數已用完（每天 {max} 次）。請在設定中填入自己的 Gemini API Key 繼續使用。', { max: StarwishQuota.status().total });
 }
 async function geminiProxyRequest(body) {
-    if (!checkAndIncrProxyUsage()) {
-        updateProxyUsageUI();
-        throw new Error(t('今日免費次數已用完（每天 {max} 次）。請在設定中填入自己的 Gemini API Key 繼續使用。', { max: DAILY_PROXY_LIMIT }));
-    }
     const headers = { 'Content-Type': 'application/json' };
     if (window.StarwishFirebase?.getIdToken) {
         const token = await window.StarwishFirebase.getIdToken().catch(() => null);
@@ -2133,7 +2121,6 @@ async function geminiProxyRequest(body) {
         body: JSON.stringify(body)
     });
     const data = await response.json().catch(() => ({}));
-    updateProxyUsageUI();
     if (!response.ok) {
         const err = Array.isArray(data) ? data[0]?.error : data.error;
         throw new Error((typeof err === 'string' ? err : err?.message) || t('代理請求失敗（{status}）。', { status: response.status }));
@@ -2171,9 +2158,15 @@ async function askGemini(blob) {
             { type: 'audio', data: audioBase64, mime_type: audioMime }
         ]
     };
+    if (!hasAiQuota()) throw new Error(quotaUsedUpMessage());
     const result = key
         ? await geminiRequest('https://generativelanguage.googleapis.com/v1beta/interactions', key, chatBody)
         : await geminiProxyRequest(chatBody);
+    // 一輪對話算 1 次，成功才扣；念出回覆不另外計算
+    if (!key) {
+        StarwishQuota.use();
+        updateProxyUsageUI();
+    }
     const responseText = result.output_text || result.steps?.flatMap(step => step.content || [])
         .filter(item => item.type === 'text').map(item => item.text || '').join('').trim();
     if (!responseText) throw new Error(t('Gemini 沒有回傳文字，請再試一次。'));
@@ -2339,18 +2332,73 @@ async function startRecording() {
     }
 }
 
-document.querySelectorAll('[data-voice-chat]').forEach(button => button.addEventListener('click', () => {
+function openVoiceChat() {
     if (!chatDialog.open) {
         discardRecording = false;
         sfx.open(); chatDialog.showModal();
         scrollChatToBottom();
-        startRecording();
     }
+    startRecording();
+}
+document.querySelectorAll('[data-voice-chat]').forEach(button => button.addEventListener('click', () => {
+    if (chatDialog.open) return;
+    if (!hasAiQuota()) { showAdDialog(); return; }
+    openVoiceChat();
 }));
 recordButton.addEventListener('click', () => {
     if (mediaRecorder?.state === 'recording') mediaRecorder.stop();
+    else if (!hasAiQuota()) showAdDialog();
     else startRecording();
 });
+
+// === 看廣告換額度 ===
+const adDialog = document.querySelector('[data-ad-reward-dialog]');
+const watchAdButton = adDialog.querySelector('[data-watch-ad]');
+const adResult = adDialog.querySelector('[data-ad-result]');
+let adPlaying = false;
+
+function renderAdDialog() {
+    const { used, total, rewardsLeft } = StarwishQuota.status();
+    const ready = StarwishQuota.hasAdProvider();
+    adDialog.querySelector('[data-ad-usage-text]').textContent = t('今日已使用 {used} / {total} 次', { used, total });
+    adDialog.querySelector('[data-ad-offer]').textContent = !ready ? t('看廣告換額度即將推出。')
+        : rewardsLeft ? t('觀看廣告可再得 {n} 次（今天還可以換 {left} 次）。', { n: StarwishQuota.REWARD, left: rewardsLeft })
+        : t('今天看廣告換額度的次數已達上限。');
+    watchAdButton.textContent = ready ? t('觀看廣告') : t('即將推出');
+    watchAdButton.disabled = !ready || !rewardsLeft || adPlaying;
+}
+// Pro 視窗裡的方案說明
+function updateQuotaPlanText() {
+    const free = document.querySelector('[data-quota-free]');
+    if (free) free.textContent = t('AI 語音對話每日 {n} 次', { n: StarwishQuota.BASE });
+    const price = document.querySelector('[data-quota-ad-price]');
+    if (price) price.textContent = StarwishQuota.hasAdProvider() ? t('免費') : t('即將推出');
+}
+function showAdDialog() {
+    adResult.textContent = '';
+    renderAdDialog();
+    if (!adDialog.open) adDialog.showModal();
+}
+watchAdButton.addEventListener('click', async () => {
+    if (adPlaying) return;
+    adPlaying = true;
+    renderAdDialog();
+    adResult.textContent = t('廣告載入中…');
+    const result = await StarwishQuota.watchAd();
+    adPlaying = false;
+    updateProxyUsageUI();
+    renderAdDialog();
+    adResult.textContent = result === 'dismissed' ? t('廣告沒有看完，這次沒有增加次數。')
+        : result === 'unavailable' ? t('目前沒有廣告可以播放，這次沒有增加次數。請晚點再試。')
+        : '';
+    // 看完時對話框還開著，才接著開始錄音
+    if (result === 'viewed' && adDialog.open) {
+        adDialog.close();
+        openVoiceChat();
+    }
+});
+adDialog.querySelectorAll('[data-close-ad-dialog]').forEach(button => button.addEventListener('click', () => adDialog.close()));
+updateQuotaPlanText();
 document.querySelector('[data-close-chat]').addEventListener('click', () => { chatDialog.close(); });
 chatDialog.addEventListener('close', () => { teardownChat(); });
 retryVoiceButton.addEventListener('click', () => { if (lastReplyText) speakReply(lastReplyText); });
@@ -2500,6 +2548,8 @@ function onLanguageChanged() {
     _updateFsUI();
     updateAdsUI();
     updateProxyUsageUI();
+    updateQuotaPlanText();
+    if (adDialog.open) renderAdDialog();
     setSettingsStatus('');
     if (mediaRecorder?.state !== 'recording') {
         recordButton.querySelector('span').textContent = t('點擊頭像開始錄音');
