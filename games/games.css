@@ -39,7 +39,7 @@ nav strong { font-weight: 900; font-size: 17px; white-space: nowrap; }
 #cbtns { display: flex; gap: 10px; margin-top: 10px; }
 #cbtns button { flex: 1; border-radius: 12px; background: #ecd9c4; font-weight: 900; }
 #cbtns .main { background: #d63d3d; color: #fff; }
-@media (min-width: 760px) { #play { padding: 0 0 14px; } #housing { box-shadow: 0 0 0 8px #3a2a63, 0 0 0 12px var(--lamp); border-radius: 14px; } #play { padding: 14px; } }
+@media (min-width: 760px) { #housing { box-shadow: 0 0 0 8px #3a2a63, 0 0 0 12px var(--lamp); border-radius: 14px; } #play { padding: 14px; } }
 @media (max-height: 560px) { #street header { padding-top: 40px; } .stall { padding-top: 20px; } }
 .soon { cursor: default; justify-content: center; background: #ffffff10; color: #cbbbe6; box-shadow: none; text-align: center; }
 .soon::before { opacity: .25; }

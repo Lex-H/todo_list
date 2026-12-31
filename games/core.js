@@ -90,7 +90,8 @@ window.Arcade = (() => {
     function resize() {
         const box = $('play').getBoundingClientRect();
         if (!box.width) return;
-        const fit = Math.min(box.width / W, box.height / H);
+        const pad = 2 * parseFloat(getComputedStyle($('play')).paddingTop);      // 桌機版外框要留的空間
+        const fit = Math.min((box.width - pad) / W, (box.height - pad) / H);
         const ratio = Math.min(devicePixelRatio || 1, 2);
         scale = fit * ratio;
         canvas.style.width = W * fit + 'px';
