@@ -2579,7 +2579,8 @@ document.querySelector('[data-onboard-theme-confirm]')?.addEventListener('click'
 });
 
 // === 帳號與待辦的對應 ===
-// 畫面上的待辦屬於 todosOwner（null = 未登入）。登出時把該帳號的待辦收進自己的
+// 必須登入才能使用；todosOwner 為 null 時，localStorage 裡的待辦只可能是改版前留下的。
+// 畫面上的待辦屬於 todosOwner。登出時把該帳號的待辦收進自己的
 // 暫存，清空畫面，避免被下一個登入的帳號上傳。
 const stashKey = uid => `${STORAGE_KEY}_${uid}`;
 
@@ -2621,7 +2622,7 @@ function mergeTodos(base, extra) {
         item.parentId != null && !merged.has(String(item.parentId)) ? { ...item, parentId: null } : item);
 }
 
-// 未登入時的待辦，去掉沒改過的歡迎範例
+// 改版前未登入時留下的待辦（第一次登入時併入，避免遺失），去掉沒改過的歡迎範例
 function getGuestTodos() {
     const starters = makeStarterTodos();
     return todos.filter(item => !starters.some(s =>
@@ -2818,6 +2819,31 @@ function initAuthUI() {
             sfx.open(); profileDialog.showModal();
         });
     });
+
+    // ── 必須登入才能使用 ──
+    let locked = false; // 登入狀態確認前，畫面先由 body.auth-locked 遮住
+    const showGate = () => {
+        // 有其他對話框（語言、首次設定）開著時，等它關閉再顯示登入畫面
+        if (locked && !document.querySelector('dialog[open]')) authDialog.showModal();
+    };
+    window.onFirebaseAuthState = signedIn => {
+        locked = !signedIn;
+        document.body.classList.toggle('auth-locked', locked);
+        if (signedIn) { if (authDialog.open) authDialog.close(); return; }
+        // 清掉上一位使用者輸入的內容
+        authDialog.querySelectorAll('input').forEach(input => { input.value = ''; });
+        authDialog.querySelector('[data-auth-tab="login"]')?.click();
+        [profileDialog, document.querySelector('[data-settings-dialog]'), document.querySelector('[data-chat-dialog]'),
+            document.querySelector('[data-edit-dialog]'), document.querySelector('[data-view-dialog]'),
+            document.querySelector('[data-pro-dialog]')].forEach(d => { if (d?.open) d.close(); });
+        showGate();
+    };
+    authDialog.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
+    document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => setTimeout(showGate)));
+    if (!window.StarwishFirebase) {
+        window.onFirebaseAuthState(false);
+        showAuthError(authDialog.querySelector('[data-auth-error]'), '無法連線到登入服務，請檢查網路後重新整理。');
+    }
 
     // ── 關閉按鈕 ──
     authDialog.querySelector('[data-close-auth]')?.addEventListener('click', () => authDialog.close());

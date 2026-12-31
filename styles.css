@@ -602,6 +602,18 @@ button.pc-nav-item:not(:disabled):active { transform: scale(0.95) translateX(2px
 .theme-picker { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
 .theme-pick-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px; border: 3px solid transparent; border-radius: 14px; cursor: pointer; background: transparent; color: var(--text-main); font-size: 13px; transition: border-color .2s; }
 .theme-pick-btn[aria-pressed="true"], .theme-pick-btn:hover { border-color: var(--accent-gold); }
+
+/* === 背景音樂 === */
+.settings-bgm { margin-bottom: 20px; }
+.bgm-picker { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+@media (min-width: 600px) { .bgm-picker { grid-template-columns: repeat(4, 1fr); } }
+.bgm-btn { min-height: 44px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 10px; background: transparent; color: var(--text-main); font-size: 14px; cursor: pointer; transition: border-color .2s, background .2s; }
+.bgm-btn:hover { border-color: var(--accent-gold); }
+.bgm-btn[aria-pressed="true"] { border-color: var(--accent-gold); background: var(--hover-bg); font-weight: 700; }
+.bgm-volume { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; }
+.bgm-volume span { white-space: nowrap; }
+.bgm-volume input { flex: 1; min-width: 0; height: 28px; accent-color: var(--accent-gold); cursor: pointer; }
+.bgm-volume input:disabled { opacity: .4; cursor: default; }
 .theme-preview { width: 72px; height: 50px; border-radius: 10px; border: 1px solid #0002; }
 .theme-preview-dark    { background: linear-gradient(135deg, #11121a 50%, #1e2030 50%); }
 .theme-preview-light   { background: linear-gradient(135deg, #f4f4f8 50%, #ffffff 50%); }
@@ -680,6 +692,10 @@ body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
 .account-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
 /* === Auth Dialog === */
+/* 未登入時隱藏整個 App，只留下對話框 */
+body.auth-locked > :not(dialog) { visibility: hidden; }
+body.auth-locked dialog[open] { visibility: visible; }
+body.auth-locked [data-close-auth] { display: none; }
 .auth-dialog { width: 360px; max-width: calc(100vw - 32px); }
 .auth-dialog-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
 .auth-tabs { display: flex; gap: 0; flex: 1; }
