@@ -185,6 +185,62 @@
         }
     }
 
+    // === 會員頭像 ===
+    // 自己上傳的照片縮小後以 data URL 存在 users/{uid}/data/avatar，跟著帳號同步。
+    // 顯示順序：上傳的照片 → Google 帳號照片 → 預設圖片。
+    const DEFAULT_AVATAR = 'assets/avatar-default.svg';
+    const AVATAR_SIZE = 256;
+    let customAvatar   = null;
+    let stopAvatar     = null;
+
+    const avatarDoc = () => collection('data').doc('avatar');
+
+    function renderAvatar() {
+        const src = customAvatar || currentUser?.photoURL || DEFAULT_AVATAR;
+        document.querySelectorAll('[data-profile-photo]').forEach(el => {
+            // 圖片網址失效（例如 Google 照片載入被拒）時改用預設圖片
+            el.onerror = () => { el.onerror = null; el.src = DEFAULT_AVATAR; };
+            if (el.getAttribute('src') !== src) el.src = src;
+        });
+        document.querySelectorAll('[data-avatar-remove]').forEach(el => { el.hidden = !customAvatar; });
+    }
+
+    function watchAvatar() {
+        stopAvatar?.();
+        stopAvatar = null;
+        customAvatar = null; // 換帳號時不能留著上一位的照片
+        if (currentUser) {
+            stopAvatar = avatarDoc().onSnapshot(doc => {
+                const image = doc.data()?.image;
+                customAvatar = typeof image === 'string' && image.startsWith('data:image/') ? image : null;
+                renderAvatar();
+            }, error => console.warn('[Firebase] 讀取頭像失敗：', error.message));
+        }
+        renderAvatar();
+    }
+
+    // 從中間裁成正方形並縮小，手機照片會從幾 MB 變成幾十 KB（Firestore 一份文件上限 1 MB）
+    async function shrinkImage(file) {
+        const url = URL.createObjectURL(file);
+        try {
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            const side = Math.min(img.naturalWidth, img.naturalHeight);
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = Math.min(AVATAR_SIZE, side);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff'; // 透明背景的圖片轉成 JPEG 時不要變黑
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side,
+                0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL('image/jpeg', 0.85);
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+
     function updateAuthUI(user) {
         document.querySelectorAll('[data-firebase-login]').forEach(el => { el.hidden = !!user; });
         document.querySelectorAll('[data-firebase-logout]').forEach(el => { el.hidden = !user; });
@@ -196,10 +252,7 @@
         document.querySelectorAll('[data-profile-nav-name]').forEach(el => {
             el.textContent = user ? (user.displayName?.split(' ')[0] || '會員') : '';
         });
-        document.querySelectorAll('[data-open-profile] [data-profile-photo]').forEach(el => {
-            el.src = user?.photoURL || '';
-            el.hidden = !user?.photoURL;
-        });
+        renderAvatar();
     }
 
     // 等 app.js 載入完成再監聽，確保下面的 callback 都已定義
@@ -208,6 +261,7 @@
             stopListening();
             retryDelay = RETRY_MIN;
             currentUser = user;
+            watchAvatar();
             updateAuthUI(user);
             window.onFirebaseAuthState?.(!!user);
             if (user) {
@@ -287,6 +341,18 @@
         updatePassword(newPassword) {
             if (!currentUser) throw new Error('未登入');
             return currentUser.updatePassword(newPassword);
+        },
+        // 回傳的 Promise 要等伺服器確認才完成（離線時會一直等），畫面靠監聽立即更新
+        async saveAvatar(file) {
+            if (!currentUser) throw new Error('未登入');
+            const uid = currentUser.uid;
+            const image = await shrinkImage(file);
+            if (currentUser?.uid !== uid) throw new Error('帳號已變更');
+            return { saved: avatarDoc().set({ image, updatedAt: serverTimestamp() }) };
+        },
+        removeAvatar() {
+            if (!currentUser) return Promise.reject(new Error('未登入'));
+            return avatarDoc().delete();
         },
         getProfile() {
             if (!currentUser) return null;

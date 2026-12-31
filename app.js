@@ -2975,8 +2975,6 @@ function initAuthUI() {
         btn.addEventListener('click', () => {
             const p = window.StarwishFirebase?.getProfile?.();
             if (!p) return;
-            const photo = profileDialog.querySelector('[data-profile-photo]');
-            if (photo) { photo.src = p.photoURL || ''; photo.hidden = !p.photoURL; }
             const nameEl = profileDialog.querySelector('[data-profile-display-name]');
             if (nameEl) nameEl.textContent = p.displayName || '（未設定暱稱）';
             const emailEl = profileDialog.querySelector('[data-profile-email]');
@@ -3095,6 +3093,35 @@ function initAuthUI() {
     });
 
     // ── 修改暱稱 ──
+    // ── 頭像：上傳自己的照片／改回預設 ──
+    const avatarInput = profileDialog.querySelector('[data-avatar-file]');
+    const avatarStatus = (message, failed) => {
+        const el = profileDialog.querySelector('[data-profile-status]');
+        el.textContent = message;
+        el.style.color = failed ? '#ff7272' : '';
+    };
+    profileDialog.querySelector('[data-avatar-upload]')?.addEventListener('click', () => avatarInput.click());
+    avatarInput?.addEventListener('change', async () => {
+        const file = avatarInput.files[0];
+        avatarInput.value = ''; // 之後選同一張也要觸發
+        if (!file) return;
+        avatarStatus('處理中…');
+        let result;
+        try {
+            result = await window.StarwishFirebase.saveAvatar(file);
+        } catch (error) {
+            console.warn('[頭像] 無法處理圖片：', error);
+            avatarStatus('無法讀取這張圖片，請改用 JPG 或 PNG。', true);
+            return;
+        }
+        avatarStatus('頭像已更新。');
+        result.saved.catch(() => avatarStatus('頭像儲存失敗，請稍後再試。', true));
+    });
+    profileDialog.querySelector('[data-avatar-remove]')?.addEventListener('click', () => {
+        avatarStatus('已移除上傳的照片。');
+        window.StarwishFirebase.removeAvatar().catch(() => avatarStatus('移除失敗，請稍後再試。', true));
+    });
+
     profileDialog.querySelector('[data-profile-save-name]')?.addEventListener('click', async () => {
         const input    = profileDialog.querySelector('[data-profile-name-input]');
         const name     = input?.value.trim();
