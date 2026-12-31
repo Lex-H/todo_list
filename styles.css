@@ -702,6 +702,15 @@ body.theme-healing .chat-bubble.user { background: #F0D8E0; color: #3d2c2c; }
 body.auth-locked > :not(dialog) { visibility: hidden; }
 body.auth-locked dialog[open] { visibility: visible; }
 body.auth-locked [data-close-auth] { display: none; }
+/* 年齡確認前隱藏整個 App 和其他對話框 */
+body.age-locked > :not(.age-dialog) { visibility: hidden; }
+.age-dialog { width: 360px; max-width: calc(100vw - 32px); text-align: center; }
+.age-dialog [hidden] { display: none; }
+.age-dialog h2 { font-size: 20px; margin-bottom: 10px; }
+.age-fields { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; margin: 16px 0; font-size: 13px; color: var(--text-muted); text-align: left; }
+.age-fields select { width: 100%; margin-top: 6px; }
+.age-dialog .dialog-actions { justify-content: center; }
+.age-logout { margin-top: 12px; }
 .auth-dialog { width: 360px; max-width: calc(100vw - 32px); }
 .auth-dialog-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
 .auth-tabs { display: flex; gap: 0; flex: 1; }

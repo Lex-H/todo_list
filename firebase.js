@@ -210,6 +210,7 @@
             currentUser = user;
             updateAuthUI(user);
             window.onFirebaseAuthState?.(!!user);
+            window.StarwishAgeGate?.check(user ? user.uid : null);
             if (user) {
                 window.onFirebaseSignedIn?.(user.uid);
                 startListening();
