@@ -151,6 +151,11 @@
             await Promise.race([flushSave(), new Promise(resolve => setTimeout(resolve, 3000))]);
             return auth.signOut();
         },
+        // 等第一次同步完成；連不上雲端時最多等 5 秒，讓本機功能仍可使用
+        async whenSynced() {
+            const deadline = Date.now() + 5000;
+            while (currentUser && !synced && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 100));
+        },
         getIdToken() {
             return currentUser ? currentUser.getIdToken() : Promise.resolve(null);
         },

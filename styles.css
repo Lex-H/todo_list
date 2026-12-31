@@ -81,6 +81,7 @@ button.pc-nav-item:disabled:hover { background: transparent; color: var(--text-m
 .check-box[aria-pressed="true"]::after { content: '✓'; font-weight: 800; }
 
 .item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 16px; line-height: 1.45; }
+.item-time { flex: 0 0 auto; margin-right: -4px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--accent-gold); }
 .completed .item-text { color: var(--text-muted); text-decoration: line-through; }
 
 /* inline edit input + full-edit hint */
