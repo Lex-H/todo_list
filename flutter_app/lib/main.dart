@@ -12,10 +12,12 @@ import 'app_state.dart';
 import 'core/i18n.dart';
 import 'data/cloud_sync.dart';
 import 'firebase_options.dart';
+import 'services/age_gate.dart';
 import 'services/auth.dart';
 import 'services/google_desktop.dart';
 import 'services/reminders_android.dart';
 import 'services/reminders_windows.dart';
+import 'ui/age_page.dart';
 import 'ui/alarm_page.dart';
 import 'ui/auth_page.dart';
 import 'ui/home.dart';
@@ -48,6 +50,7 @@ Future<void> main() async {
     i18n: i18n,
     auth: FirebaseAuthService(FirebaseAuth.instance, desktop: desktop),
     calendarAccess: desktop,
+    ageRecords: FirestoreAgeRecords(FirebaseFirestore.instance),
     reminderBackend: kIsWeb
         ? null
         : windows
@@ -92,7 +95,12 @@ class _StarwishAppState extends State<StarwishApp> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app.settings, app.language, app.auth]),
+    listenable: Listenable.merge([
+      app.settings,
+      app.language,
+      app.auth,
+      app.age,
+    ]),
     builder: (context, _) {
       final palette = Palette.of(app.settings.theme);
       final dark = palette.brightness == Brightness.dark;
@@ -130,7 +138,13 @@ class _StarwishAppState extends State<StarwishApp> {
       return const OnboardingPage();
     }
     if (app.auth.checking) return const _Splash();
-    return app.auth.profile == null ? const AuthPage() : const HomePage();
+    if (app.auth.profile == null) return const AuthPage();
+    return switch (app.age.status) {
+      AgeStatus.checking => const _Splash(),
+      AgeStatus.ok => const HomePage(),
+      AgeStatus.needed => const AgeGatePage(blocked: false),
+      AgeStatus.blocked => const AgeGatePage(blocked: true),
+    };
   }
 }
 
