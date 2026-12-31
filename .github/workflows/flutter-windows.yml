@@ -1,0 +1,48 @@
+# 在 GitHub 的 Windows 電腦上打包 Flutter App（Windows 版只能在 Windows 上編譯）。
+# 只產生檔案供下載，不發佈、不部署。
+name: Flutter Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-lm3uqv']
+    paths: ['flutter_app/**', '.github/workflows/flutter-windows.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安裝 Flutter
+        working-directory: .
+        run: |
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
+          "$env:RUNNER_TEMP\flutter\bin" | Out-File -Append $env:GITHUB_PATH
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build windows --release
+      - name: 打包安裝檔
+        run: |
+          $redist = Get-ChildItem "C:\Program Files*\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          Copy-Item "$redist\*.dll" build\windows\x64\runner\Release\
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc windows\installer.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starwish-windows
+          path: flutter_app/build/installer/*.exe
+          retention-days: 14
