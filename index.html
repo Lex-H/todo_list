@@ -25,6 +25,7 @@
     <script defer src="data.js"></script>
     <script defer src="calendar.js"></script>
     <script defer src="firebase.js"></script>
+    <script defer src="age.js"></script>
     <script defer src="ai-quota.js"></script>
     <script defer src="app.js"></script>
     <script defer src="ai.js"></script>
@@ -201,6 +202,26 @@
                 用 Google 帳號繼續
             </button>
         </div>
+    </dialog>
+
+    <!-- 18 歲以上年齡確認 -->
+    <dialog class="app-dialog age-dialog" data-age-dialog>
+        <form data-age-form novalidate>
+            <h2>年齡確認</h2>
+            <p class="dialog-description">請填寫你的出生日期。只用來確認年齡，不會儲存。</p>
+            <div class="age-fields">
+                <label>出生年<select class="edit-field-input" data-age-year><option value="">-</option></select></label>
+                <label>出生月<select class="edit-field-input" data-age-month><option value="">-</option></select></label>
+                <label>出生日<select class="edit-field-input" data-age-day><option value="">-</option></select></label>
+            </div>
+            <p class="auth-error" data-age-error role="alert" hidden>請選擇完整且正確的日期。</p>
+            <div class="dialog-actions"><button type="submit" class="primary-button">確認年齡</button></div>
+        </form>
+        <div data-age-underage hidden>
+            <h2>年齡確認</h2>
+            <p class="dialog-description">很抱歉，本服務僅限 18 歲以上使用。</p>
+        </div>
+        <button type="button" class="secondary-button age-logout" data-age-logout>登出</button>
     </dialog>
 
     <!-- 會員資料 Dialog -->
