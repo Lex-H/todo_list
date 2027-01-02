@@ -202,7 +202,7 @@
         });
     }
 
-    // 等 app.js 載入完成再監聽，確保下面的 callback 都已定義
+    // 等所有檔案載入完成再監聽，確保下面的 callback（account-todos.js、auth-dialogs.js）都已定義
     document.addEventListener('DOMContentLoaded', () => {
         auth.onAuthStateChanged(user => {
             stopListening();

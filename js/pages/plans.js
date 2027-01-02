@@ -1,7 +1,8 @@
 // === 計畫頁：目標、計畫、階段 ===
-// 待辦只有一份（app.js 的 todos）。這裡只用 planId / stageId 指回計畫，打勾、改名、改日期改的都是同一筆。
+// 待辦只有一份（store.js 的 todos）。這裡只用 planId / stageId 指回計畫，打勾、改名、改日期改的都是同一筆。
 (function () {
     const VIEW = 'plans';
+    const { el, after, newId } = window.StarwishUi;
 
     let goals = [];
     let plans = [];
@@ -11,24 +12,11 @@
     let failed = '';                // 讀不到雲端資料時的錯誤訊息（例如安全規則還沒更新）
     let openGoalId = null;          // null = 目標卡片；'none' = 沒有目標的計畫
 
-    const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const data = () => window.StarwishData;
 
     // --- 畫面元件 ---
-    function el(tag, props = {}, ...children) {
-        const node = document.createElement(tag);
-        Object.entries(props).forEach(([key, value]) => {
-            if (value == null || value === false) return;
-            if (key === 'onClick') node.addEventListener('click', value);
-            else if (key === 'class') node.className = value;
-            else if (key in node && typeof value !== 'string') node[key] = value;
-            else node.setAttribute(key, value);
-        });
-        node.append(...children.filter(child => child != null && child !== false));
-        return node;
-    }
-    const button = (className, text, onClick, label) =>
-        el('button', { type: 'button', class: className, onClick, 'aria-label': label }, text);
+    const button = (className, text, onclick, label) =>
+        window.StarwishUi.button(className, text, onclick, { 'aria-label': label });
 
     // --- 資料 ---
     function watch() {
@@ -118,19 +106,19 @@
     function progressBar(todoList) {
         const done = todoList.filter(todo => todo.completed).length;
         const percent = todoList.length ? Math.round(done / todoList.length * 100) : 0;
-        return el('div', { class: 'plan-progress' },
-            el('div', { class: 'plan-bar', role: 'progressbar', 'aria-valuenow': String(percent), 'aria-valuemin': '0', 'aria-valuemax': '100' },
+        return el('div', { className: 'plan-progress' },
+            el('div', { className: 'plan-bar', role: 'progressbar', 'aria-valuenow': String(percent), 'aria-valuemin': '0', 'aria-valuemax': '100' },
                 el('span', { style: `width:${percent}%` })),
-            el('span', { class: 'plan-count' }, `${done}/${todoList.length} · ${percent}%`));
+            el('span', { className: 'plan-count' }, `${done}/${todoList.length} · ${percent}%`));
     }
 
     // --- 對話框 ---
     function openDialog(title, body, actions) {
-        const dialog = el('dialog', { class: 'app-dialog plan-dialog', 'data-no-i18n': '' });
+        const dialog = el('dialog', { className: 'app-dialog plan-dialog', 'data-no-i18n': '' });
         dialog.append(
-            el('div', { class: 'dialog-top' }, el('h2', {}, title), button('dialog-close', '×', () => dialog.close(), t('關閉'))),
-            el('div', { class: 'plan-dialog-body' }, ...body),
-            el('div', { class: 'dialog-actions' }, ...actions(dialog)));
+            el('div', { className: 'dialog-top' }, el('h2', {}, title), button('dialog-close', '×', () => dialog.close(), t('關閉'))),
+            el('div', { className: 'plan-dialog-body' }, ...body),
+            el('div', { className: 'dialog-actions' }, ...actions(dialog)));
         dialog.addEventListener('close', () => dialog.remove());
         document.body.append(dialog);
         dialog.showModal();
@@ -143,11 +131,11 @@
         const body = fields.flatMap(field => {
             const id = `plan-field-${field.key}`;
             const input = field.type === 'textarea'
-                ? el('textarea', { id, class: 'edit-field-textarea', rows: '2' })
-                : el('input', { id, class: 'edit-field-input', type: field.type || 'text' });
+                ? el('textarea', { id, className: 'edit-field-textarea', rows: '2' })
+                : el('input', { id, className: 'edit-field-input', type: field.type || 'text' });
             input.value = field.value || '';
             inputs[field.key] = input;
-            return [el('label', { class: 'field-label', for: id }, field.label), input];
+            return [el('label', { className: 'field-label', for: id }, field.label), input];
         });
         const submit = dialog => {
             const values = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value.trim()]));
@@ -203,10 +191,10 @@
             && (todo.planId == null || !known.has(String(todo.planId))));
         const boxes = free.map(todo => {
             const box = el('input', { type: 'checkbox', value: String(todo.id) });
-            return el('label', { class: `plan-pick${todo.parentId !== null ? ' child' : ''}` }, box, el('span', {}, todo.summary));
+            return el('label', { className: `plan-pick${todo.parentId !== null ? ' child' : ''}` }, box, el('span', {}, todo.summary));
         });
         openDialog(t('加入現有待辦'),
-            boxes.length ? boxes : [el('p', { class: 'dialog-hint' }, t('沒有可以加入的待辦。'))],
+            boxes.length ? boxes : [el('p', { className: 'dialog-hint' }, t('沒有可以加入的待辦。'))],
             dialog => [
                 button('secondary-button', t('取消'), () => dialog.close()),
                 button('primary-button', t('加入'), () => {
@@ -298,7 +286,7 @@
             renderList();
         };
         openDialog(t('刪除「{s}」', { s: title }),
-            [el('p', { class: 'dialog-description' }, linked.length
+            [el('p', { className: 'dialog-description' }, linked.length
                 ? t('底下有 {n} 個待辦，要保留還是一起刪除？', { n: linked.length })
                 : t('刪除後無法復原。'))],
             dialog => [
@@ -349,14 +337,14 @@
         const next = nextStep(own);
         const minutes = spentMinutes(linked);
         return el('button', {
-            type: 'button', class: `plan-card${goal?.status === 'done' ? ' done' : ''}`,
-            onClick: () => { sfx.nav(); openGoalId = id; refresh(); },
+            type: 'button', className: `plan-card${goal?.status === 'done' ? ' done' : ''}`,
+            onclick: () => { sfx.nav(); openGoalId = id; refresh(); },
         },
             el('strong', {}, goal ? goal.title : t('沒有目標的計畫')),
             progressBar(linked),
-            goal && el('span', { class: 'plan-meta' }, goal.status === 'done' ? t('已達成') : deadline(goal.dueDate)),
-            minutes > 0 && el('span', { class: 'plan-meta' }, t('累計時間：{t}', { t: duration(minutes) })),
-            el('span', { class: 'plan-next' }, next ? t('下一步：{s}', { s: next.summary }) : t('沒有未完成的待辦')));
+            goal && el('span', { className: 'plan-meta' }, goal.status === 'done' ? t('已達成') : deadline(goal.dueDate)),
+            minutes > 0 && el('span', { className: 'plan-meta' }, t('累計時間：{t}', { t: duration(minutes) })),
+            el('span', { className: 'plan-next' }, next ? t('下一步：{s}', { s: next.summary }) : t('沒有未完成的待辦')));
     }
 
     function taskRow(todo) {
@@ -371,9 +359,9 @@
             spent > 0 && duration(spent),
             todo.estimateMinutes && t('預估 {t}', { t: duration(todo.estimateMinutes) }),
         ].filter(Boolean).join(' · ');
-        return el('div', { class: `todo-item plan-task${todo.completed ? ' completed' : ''}${todo.parentId !== null ? ' child-item' : ''}` },
+        return el('div', { className: `todo-item plan-task${todo.completed ? ' completed' : ''}${todo.parentId !== null ? ' child-item' : ''}` },
             check,
-            el('button', { type: 'button', class: 'item-text plan-task-text', onClick: () => openEditModal(todo.id) },
+            el('button', { type: 'button', className: 'item-text plan-task-text', onclick: () => openEditModal(todo.id) },
                 todo.summary, meta && el('small', {}, meta)),
             button('task-action', '−', () => setLink([todo.id], null, null), t('把「{s}」移出計畫', { s: todo.summary })));
     }
@@ -381,8 +369,8 @@
     function stageSection(plan, stage) {
         const list = stageTodos(plan, stage?.id ?? null);
         if (!stage && !list.length) return null;
-        const input = el('input', { type: 'text', class: 'label-add-input', placeholder: t('新增一個任務...'), 'aria-label': t('新增任務'), 'data-plan-input': `${plan.id}/${stage?.id ?? ''}` });
-        const form = el('form', { class: 'label-add-row' }, input, el('button', { type: 'submit', class: 'secondary-button' }, t('新增')));
+        const input = el('input', { type: 'text', className: 'label-add-input', placeholder: t('新增一個任務...'), 'aria-label': t('新增任務'), 'data-plan-input': `${plan.id}/${stage?.id ?? ''}` });
+        const form = el('form', { className: 'label-add-row' }, input, el('button', { type: 'submit', className: 'secondary-button' }, t('新增')));
         form.addEventListener('submit', event => {
             event.preventDefault();
             const text = input.value.trim();
@@ -391,28 +379,28 @@
             addTaskTo(plan, stage?.id ?? null, text);
         });
         const range = stage && (stage.startDate || stage.endDate) ? `${stage.startDate || ''} ~ ${stage.endDate || ''}` : '';
-        return el('section', { class: 'plan-stage' },
-            el('div', { class: 'plan-row' },
+        return el('section', { className: 'plan-stage' },
+            el('div', { className: 'plan-row' },
                 el('h4', {}, stage ? stage.title : t('未分階段')),
-                range && el('span', { class: 'plan-meta' }, range),
-                el('span', { class: 'plan-spacer' }),
+                range && el('span', { className: 'plan-meta' }, range),
+                el('span', { className: 'plan-spacer' }),
                 stage && button('task-action', '✎', () => editStage(plan, stage), t('編輯階段')),
                 stage && button('task-action delete-plan', '×', () => deleteStage(plan, stage), t('刪除「{s}」', { s: stage.title }))),
             progressBar(list),
-            el('div', { class: 'todo-list' }, ...getOrderedTodos().filter(todo => list.some(item => item.id === todo.id)).map(taskRow)),
+            el('div', { className: 'todo-list' }, ...getOrderedTodos().filter(todo => list.some(item => item.id === todo.id)).map(taskRow)),
             form,
             button('full-edit-trigger', t('＋ 加入現有待辦'), () => pickExisting(plan, stage?.id ?? null)));
     }
 
     function planSection(plan) {
-        return el('section', { class: 'plan-block' },
-            el('div', { class: 'plan-row' },
+        return el('section', { className: 'plan-block' },
+            el('div', { className: 'plan-row' },
                 el('h3', {}, plan.title),
-                el('span', { class: 'plan-spacer' }),
+                el('span', { className: 'plan-spacer' }),
                 button('task-action', '✎', () => editPlan(plan), t('編輯計畫')),
                 button('task-action delete-plan', '×', () => confirmDelete(plan.title, [plan],
                     () => persist(data().remove('plans', plan.id))), t('刪除「{s}」', { s: plan.title }))),
-            plan.description && el('p', { class: 'dialog-description' }, plan.description),
+            plan.description && el('p', { className: 'dialog-description' }, plan.description),
             ...plan.stages.map(stage => stageSection(plan, stage)),
             stageSection(plan, null),
             button('secondary-button', t('＋ 新增階段'), () => editStage(plan)));
@@ -424,14 +412,14 @@
         const minutes = spentMinutes(linked);
         return [
             button('full-edit-trigger', t('← 回到所有目標'), () => { sfx.nav(); openGoalId = null; refresh(); }),
-            el('div', { class: 'plan-summary' },
+            el('div', { className: 'plan-summary' },
                 el('h2', {}, goal ? goal.title : t('沒有目標的計畫')),
-                goal && el('p', { class: 'plan-meta' }, deadline(goal.dueDate)),
-                goal?.reason && el('p', { class: 'dialog-description' }, t('為什麼：{s}', { s: goal.reason })),
-                goal?.doneWhen && el('p', { class: 'dialog-description' }, t('完成條件：{s}', { s: goal.doneWhen })),
-                minutes > 0 && el('p', { class: 'plan-meta' }, t('累計時間：{t}', { t: duration(minutes) })),
+                goal && el('p', { className: 'plan-meta' }, deadline(goal.dueDate)),
+                goal?.reason && el('p', { className: 'dialog-description' }, t('為什麼：{s}', { s: goal.reason })),
+                goal?.doneWhen && el('p', { className: 'dialog-description' }, t('完成條件：{s}', { s: goal.doneWhen })),
+                minutes > 0 && el('p', { className: 'plan-meta' }, t('累計時間：{t}', { t: duration(minutes) })),
                 progressBar(linked),
-                goal && el('div', { class: 'backup-actions' },
+                goal && el('div', { className: 'backup-actions' },
                     button('primary-button', goal.status === 'done' ? t('改回進行中') : t('標記為已達成'), () => toggleGoal(goal)),
                     button('secondary-button', t('編輯目標'), () => editGoal(goal)),
                     goal.status !== 'done' && button('secondary-button', t('請教練拆解'), () => window.StarwishCoach.start({ goal })),
@@ -448,8 +436,8 @@
         const orphans = plansOf('none');
         return [
             button('primary-button', t('＋ 新增目標'), addGoal),
-            !sorted.length && !orphans.length && el('p', { class: 'empty-state' }, t('還沒有目標。先寫下一個想達成的事。')),
-            el('div', { class: 'plan-grid' }, ...sorted.map(goalCard), orphans.length ? goalCard(null) : null),
+            !sorted.length && !orphans.length && el('p', { className: 'empty-state' }, t('還沒有目標。先寫下一個想達成的事。')),
+            el('div', { className: 'plan-grid' }, ...sorted.map(goalCard), orphans.length ? goalCard(null) : null),
         ];
     }
 
@@ -471,12 +459,12 @@
 
         const goal = goals.find(item => item.id === openGoalId);
         const content = failed
-            ? [el('p', { class: 'empty-state' }, t('讀不到目標和計畫：{msg}', { msg: failed }))]
+            ? [el('p', { className: 'empty-state' }, t('讀不到目標和計畫：{msg}', { msg: failed }))]
             : !loaded.goals || !loaded.plans
-            ? [el('p', { class: 'empty-state' }, t('讀取中…'))]
+            ? [el('p', { className: 'empty-state' }, t('讀取中…'))]
             : goal ? goalDetail(goal) : openGoalId === 'none' ? goalDetail(null) : goalList();
 
-        const page = el('div', { class: 'plans-page fit-flow', 'data-fit-key': `plans-${openGoalId || 'list'}`, 'data-no-i18n': '' }, ...content);
+        const page = el('div', { className: 'plans-page fit-flow', 'data-fit-key': `plans-${openGoalId || 'list'}`, 'data-no-i18n': '' }, ...content);
         visibleContainer().append(page);
         page.querySelectorAll('[data-plan-input]').forEach(input => {
             input.value = drafts.get(input.dataset.planInput) || '';
@@ -487,16 +475,16 @@
     const refresh = () => { if (currentView === VIEW) render(); };
 
     // --- 選單 ---
-    const navText = el('span', { class: 'pc-nav-text' });
-    const navButton = el('button', { type: 'button', class: 'pc-nav-item pc-nav-view', 'data-view': VIEW, 'data-no-i18n': '' },
-        el('span', { class: 'nav-symbol', 'aria-hidden': 'true' }, '✦'), navText);
-    const popupButton = el('button', { type: 'button', class: 'view-popup-item', 'data-view': VIEW, 'data-no-i18n': '' });
+    const navText = el('span', { className: 'pc-nav-text' });
+    const navButton = el('button', { type: 'button', className: 'pc-nav-item pc-nav-view', 'data-view': VIEW, 'data-no-i18n': '' },
+        el('span', { className: 'nav-symbol', 'aria-hidden': 'true' }, '✦'), navText);
+    const popupButton = el('button', { type: 'button', className: 'view-popup-item', 'data-view': VIEW, 'data-no-i18n': '' });
     function label() {
         navText.textContent = t('計畫');
         popupButton.textContent = `✦ ${t('計畫')}`;
     }
     document.querySelector('.pc-nav-menu .pc-nav-divider').before(navButton);
-    document.querySelector('[data-view-popup]').append(popupButton); // 點擊由 app.js 的彈窗處理
+    document.querySelector('[data-view-popup]').append(popupButton); // 點擊由 nav-events.js 處理
     navButton.addEventListener('click', () => {
         // 讀取失敗過的話，重新點進來再試一次
         if (failed) unwatch();
@@ -505,16 +493,12 @@
     });
     label();
 
-    // app.js 每次重畫清單、換帳號、換語言時，這一頁跟著更新
-    const wrap = (name, after) => {
-        const original = window[name];
-        window[name] = (...args) => { original?.(...args); after(); };
-    };
-    wrap('renderList', render);
-    wrap('onFirebaseSignedIn', () => { unwatch(); refresh(); });
-    wrap('onFirebaseSignedOut', () => { unwatch(); refresh(); });
-    wrap('onFirebaseInitialSync', refresh);
-    wrap('onLangChange', () => { label(); refresh(); });
+    // 每次重畫清單、換帳號、換語言時，這一頁跟著更新
+    after('renderList', render);
+    after('onFirebaseSignedIn', () => { unwatch(); refresh(); });
+    after('onFirebaseSignedOut', () => { unwatch(); refresh(); });
+    after('onFirebaseInitialSync', refresh);
+    after('onLangChange', () => { label(); refresh(); });
 
     window.StarwishPlans = {
         importPlan,

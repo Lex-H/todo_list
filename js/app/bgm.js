@@ -1,6 +1,6 @@
 // === 背景音樂 (BGM) ===
 // 全部旋律與雨聲都由 Web Audio 即時合成，沒有使用任何外部音檔或既有樂曲，因此沒有授權問題。
-// 與 app.js 沒有相依：語音對話視窗開啟時自動暫停（避免錄進麥克風、蓋過 AI 語音），關閉後恢復。
+// 不依賴其他檔案：語音對話視窗開啟時自動暫停（避免錄進麥克風、蓋過 AI 語音），關閉後恢復。
 (function () {
     const TRACK_KEY = 'sw_bgm_track';
     const VOLUME_KEY = 'sw_bgm_volume';

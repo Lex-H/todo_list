@@ -4,6 +4,8 @@
 // 刪除待辦不會收回星星。等級、連續天數、星座都從現有資料算出來，不另外存。
 (function () {
     const Fx = window.StarwishFx;
+    const { el, after } = window.StarwishUi;
+    const { dateKey, todayKey } = window.StarwishDates;
     const LINES = {
         girl: { today: '今天的事都做完了，你好棒！', stage: '一顆顆星星連起來了，好漂亮！', level: '升級了！我就知道你可以！', goal: '你真的做到了！我好替你開心！', idle: '今天也一起慢慢來吧。', going: '今天已經有進展了，繼續加油！' },
         boy: { today: '今天的事都處理完了。去休息。', stage: '這個階段，做得漂亮。', level: '升級了。我沒看錯人。', goal: '說到做到。我以你為榮。', idle: '先挑一件開始，其他的之後再說。', going: '進度不錯，保持下去。' },
@@ -25,20 +27,7 @@
     const litStages = new Set();    // 已經慶祝過的「階段:待辦數」
 
     // --- 小工具 ---
-    function el(tag, props, ...children) {
-        const node = document.createElement(tag);
-        Object.entries(props || {}).forEach(([key, value]) => {
-            if (value == null) return;
-            if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
-            else if (key in node) node[key] = value;
-            else node.setAttribute(key, value);
-        });
-        node.append(...children.flat().filter(child => child != null && child !== false));
-        return node;
-    }
     const uid = () => window.StarwishFirebase?.getUid() || null;
-    const pad = n => String(n).padStart(2, '0');
-    const dateKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     const character = () => { const { id, avatar } = getCharacter(); return { avatar: `assets/${avatar}`, lines: LINES[id] }; };
     const doneAt = todo => todo.completedAt || todo.lastModified;
 
@@ -117,7 +106,7 @@
     const store = (name, fallback) => { try { return JSON.parse(localStorage.getItem(`_sw_${name}_${uid()}`)) ?? fallback; } catch { return fallback; } };
     const keep = (name, value) => { try { localStorage.setItem(`_sw_${name}_${uid()}`, JSON.stringify(value)); } catch {} };
     function firstToday(what) {
-        const today = dateKey(new Date());
+        const today = todayKey();
         const seen = store('fx_day', {});
         const list = seen.date === today ? seen.list : [];
         if (list.includes(what)) return false;
@@ -136,7 +125,7 @@
     function allDoneToday() {
         const picks = window.StarwishCoach?.picksFor() || [];
         if (picks.length === 3 && picks.every(todo => todo.completed)) return true;
-        const today = dateKey(new Date());
+        const today = todayKey();
         const list = todos.filter(todo => todo.parentId === null && todo.summary.trim() && StarwishDates.bucketOf(todo) === 'today');
         return list.every(todo => todo.completed)
             && list.filter(todo => dateKey(new Date(doneAt(todo))) === today).length >= TODAY_MIN;
@@ -358,12 +347,8 @@
     }
 
     const snapshot = () => { wasDone = new Map(todos.map(todo => [String(todo.id), todo.completed])); };
-    const wrap = (name, after) => {
-        const original = window[name];
-        window[name] = (...args) => { const result = original?.(...args); after(); return result; };
-    };
     // 使用者在這台裝置上的修改都會經過 persistTodos；從雲端來的經過 replaceTodos，不慶祝
-    wrap('persistTodos', () => {
+    after('persistTodos', () => {
         const completed = todos.filter(todo => earned(todo) && wasDone.get(String(todo.id)) === false);
         snapshot();
         if (!uid()) return;
@@ -379,10 +364,10 @@
         // toggleTodo 存檔後才重畫清單，等它畫完再放特效
         setTimeout(() => onCompleted(completed, gained));
     });
-    wrap('replaceTodos', () => { snapshot(); update(); settle(); });
-    wrap('onFirebaseSignedIn', watch);
-    wrap('onFirebaseSignedOut', unwatch);
-    wrap('onLangChange', () => { update(); renderSettings(); });
+    after('replaceTodos', () => { snapshot(); update(); settle(); });
+    after('onFirebaseSignedIn', watch);
+    after('onFirebaseSignedOut', unwatch);
+    after('onLangChange', () => { update(); renderSettings(); });
     snapshot();
     renderSettings();
 

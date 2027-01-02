@@ -5,6 +5,7 @@
 // 每天固定的提醒（教練的三件事、寫日記）也排進同一份排程，一次排好接下來 7 天，每次打開 App 會重算；
 // 超過 7 天沒打開就不再打擾。
 (function () {
+    const { after } = window.StarwishUi;
     const DATE_ONLY_HOUR = '09:00';        // 只有日期的待辦，以當天這個時間為基準
     const RING_WINDOW = 10 * 60 * 1000;    // 超過這段時間的舊提醒不再響鈴
     const KEEP_PAST = 5 * 60 * 1000;       // 排程保留剛到點的項目，避免在伺服器送出前被覆蓋掉
@@ -141,24 +142,6 @@
     }
 
     const rules = { MAX_ALARMS, DATE_ONLY_TRIGGER, defaultAlarms, baseTime, offsetMs, trigger };
-
-    window.I18N.extend({
-        '預設提醒時間': ['Default reminder', 'デフォルトのリマインダー', '默认提醒时间', 'Standard-Erinnerung', 'Rappel par défaut', 'Recordatorio predeterminado', '기본 알림', 'Lembrete padrão', 'Напоминание по умолчанию', 'Pengingat bawaan', 'Nhắc nhở mặc định', 'Promemoria predefinito'],
-        '不要提醒': ['No reminder', 'リマインダーなし', '不要提醒', 'Keine Erinnerung', 'Aucun rappel', 'Sin recordatorio', '알림 없음', 'Sem lembrete', 'Без напоминания', 'Tanpa pengingat', 'Không nhắc', 'Nessun promemoria'],
-        '2 小時前': ['2 hours before', '2時間前', '2 小时前', '2 Stunden vorher', '2 heures avant', '2 horas antes', '2시간 전', '2 horas antes', 'За 2 часа', '2 jam sebelumnya', '2 giờ trước', '2 ore prima'],
-        '3 小時前': ['3 hours before', '3時間前', '3 小时前', '3 Stunden vorher', '3 heures avant', '3 horas antes', '3시간 전', '3 horas antes', 'За 3 часа', '3 jam sebelumnya', '3 giờ trước', '3 ore prima'],
-        '只有日期的待辦會在前一天晚上 8:00 提醒。': ['Tasks with only a date remind you at 8:00 PM the day before.', '日付のみのタスクは前日の午後8時にお知らせします。', '只有日期的待办会在前一天晚上 8:00 提醒。', 'Aufgaben nur mit Datum erinnern am Vortag um 20:00 Uhr.', 'Les tâches avec une date seule sont rappelées la veille à 20 h.', 'Las tareas solo con fecha se recuerdan el día anterior a las 20:00.', '날짜만 있는 할 일은 전날 오후 8시에 알려 줍니다.', 'Tarefas só com data são lembradas às 20h da véspera.', 'Задачи только с датой напоминают накануне в 20:00.', 'Tugas yang hanya bertanggal diingatkan pukul 20.00 sehari sebelumnya.', 'Việc chỉ có ngày sẽ được nhắc lúc 20:00 hôm trước.', 'Le attività con sola data avvisano alle 20:00 del giorno prima.'],
-        '自訂時間…': ['Custom time…', '時刻を指定…', '自定义时间…', 'Eigene Zeit…', 'Heure personnalisée…', 'Hora personalizada…', '시간 직접 지정…', 'Horário personalizado…', 'Своё время…', 'Waktu khusus…', 'Giờ tùy chọn…', 'Orario personalizzato…'],
-        '自訂提醒時間': ['Custom reminder time', 'リマインダーの時刻', '自定义提醒时间', 'Eigene Erinnerungszeit', 'Heure du rappel', 'Hora del recordatorio', '알림 시각', 'Horário do lembrete', 'Время напоминания', 'Waktu pengingat', 'Giờ nhắc', 'Orario del promemoria'],
-        '加入': ['Add', '追加', '添加', 'Hinzufügen', 'Ajouter', 'Añadir', '추가', 'Adicionar', 'Добавить', 'Tambah', 'Thêm', 'Aggiungi'],
-        '前一天 20:00': ['Day before, 20:00', '前日 20:00', '前一天 20:00', 'Vortag, 20:00', 'La veille à 20:00', 'Día anterior, 20:00', '전날 20:00', 'Véspera, 20:00', 'Накануне в 20:00', 'Sehari sebelumnya, 20.00', 'Hôm trước, 20:00', 'Giorno prima, 20:00'],
-        '每個待辦最多 {n} 個提醒。': ['Up to {n} reminders per task.', '1つのタスクにつきリマインダーは{n}件までです。', '每个待办最多 {n} 个提醒。', 'Höchstens {n} Erinnerungen pro Aufgabe.', '{n} rappels maximum par tâche.', 'Máximo {n} recordatorios por tarea.', '할 일마다 알림은 최대 {n}개입니다.', 'No máximo {n} lembretes por tarefa.', 'Не более {n} напоминаний на задачу.', 'Maksimal {n} pengingat per tugas.', 'Tối đa {n} nhắc nhở mỗi việc.', 'Massimo {n} promemoria per attività.'],
-        '請先填開始時間或截止日期。': ['Set a start time or due date first.', '先に開始時刻か期限を入力してください。', '请先填开始时间或截止日期。', 'Bitte zuerst Startzeit oder Fälligkeit angeben.', 'Indiquez d\'abord une heure de début ou une échéance.', 'Primero indica una hora de inicio o fecha límite.', '먼저 시작 시간이나 마감일을 입력하세요.', 'Primeiro informe o início ou o prazo.', 'Сначала укажите время начала или срок.', 'Isi waktu mulai atau tenggat dulu.', 'Hãy điền giờ bắt đầu hoặc hạn chót trước.', 'Imposta prima un orario di inizio o una scadenza.'],
-        '這個時間已經過了。': ['That time has already passed.', 'その時刻はもう過ぎています。', '这个时间已经过了。', 'Dieser Zeitpunkt ist schon vorbei.', 'Cette heure est déjà passée.', 'Esa hora ya pasó.', '이미 지난 시각입니다.', 'Esse horário já passou.', 'Это время уже прошло.', 'Waktu itu sudah lewat.', 'Thời điểm đó đã qua.', 'Quell\'orario è già passato.'],
-        '提醒時間不能晚於事件時間。': ['The reminder cannot be after the event.', '予定より後の時刻は指定できません。', '提醒时间不能晚于事件时间。', 'Die Erinnerung darf nicht nach dem Termin liegen.', 'Le rappel ne peut pas être après l\'événement.', 'El recordatorio no puede ser posterior al evento.', '일정보다 늦은 시각은 지정할 수 없습니다.', 'O lembrete não pode ser depois do evento.', 'Напоминание не может быть позже события.', 'Pengingat tidak boleh setelah acara.', 'Giờ nhắc không được sau sự kiện.', 'Il promemoria non può essere dopo l\'evento.'],
-        '已更新「{t}」。': ['Updated "{t}".', '「{t}」を更新しました。', '已更新“{t}”。', '„{t}“ aktualisiert.', '« {t} » mis à jour.', '«{t}» actualizado.', '"{t}"을(를) 업데이트했습니다.', '"{t}" atualizado.', 'Задача «{t}» обновлена.', '"{t}" diperbarui.', 'Đã cập nhật "{t}".', '"{t}" aggiornato.'],
-        '提醒：{times}': ['Reminder: {times}', 'リマインダー：{times}', '提醒：{times}', 'Erinnerung: {times}', 'Rappel : {times}', 'Recordatorio: {times}', '알림: {times}', 'Lembrete: {times}', 'Напоминание: {times}', 'Pengingat: {times}', 'Nhắc: {times}', 'Promemoria: {times}'],
-    });
 
     const leadSelect = document.querySelector('[data-default-lead]');
     leadSelect.value = localStorage.getItem(LEAD_KEY) || '60';
@@ -386,7 +369,7 @@
 
     // --- 點了每天固定的提醒，打開對應的頁面 ---
     function openPage(page) {
-        if (Object.hasOwn(DAILY, page)) document.querySelector(`.pc-nav-item[data-page="${page}"]`)?.click();
+        if (Object.hasOwn(DAILY, page)) window.StarwishPages.open(page);
     }
     navigator.serviceWorker?.addEventListener('message', event => { if (event.data?.page) openPage(event.data.page); });
 
@@ -399,19 +382,15 @@
         apply({});
         if (on) stopPrefs = cloud().watchPrefs(apply);
     }
-    const wrap = (name, after) => {
-        const original = window[name];
-        window[name] = (...args) => { original?.(...args); after(); };
-    };
-    wrap('onFirebaseSignedIn', () => {
+    after('onFirebaseSignedIn', () => {
         watchPrefs(true);
         const page = location.hash.slice(1);
         if (!Object.hasOwn(DAILY, page)) return;
         history.replaceState(null, '', location.pathname + location.search);
         openPage(page);
     });
-    wrap('onFirebaseSignedOut', () => watchPrefs(false));
-    wrap('onLangChange', () => { dailyCache.at = 0; renderDaily(); });
+    after('onFirebaseSignedOut', () => watchPrefs(false));
+    after('onLangChange', () => { dailyCache.at = 0; renderDaily(); });
 
     window.StarwishReminders = {
         ...rules,

@@ -7,10 +7,11 @@
     const MOODS = [['happy', '😄', '開心'], ['calm', '😌', '平靜'], ['okay', '😐', '普通'], ['sad', '😢', '難過'],
         ['angry', '😠', '生氣'], ['anxious', '😰', '焦慮'], ['tired', '🥱', '疲累']];
     const { DISTRESS } = window.StarwishAi;
+    const { el, button, toast, after } = window.StarwishUi;
+    const { dateKey, parseDay, addDays, todayKey } = window.StarwishDates;
 
     let entries = new Map(); // 日期 → 日記
-    let open = false;
-    let day = dateKey(new Date());
+    let day = todayKey();
     let month = day.slice(0, 7);
     let draft = null;        // 還沒存的輸入：{ date, content }
     let saveTimer = null;
@@ -21,42 +22,12 @@
     const ideas = new Map(); // 日期 → AI 找到的「想做的事」
 
     // --- 小工具 ---
-    function el(tag, props, ...children) {
-        const node = document.createElement(tag);
-        Object.entries(props || {}).forEach(([key, value]) => {
-            if (key === 'style') node.style.cssText = value;
-            else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
-            else if (key in node) node[key] = value;
-            else node.setAttribute(key, value);
-        });
-        node.append(...children.flat().filter(child => child != null && child !== false));
-        return node;
-    }
-    const button = (className, label, onclick, props) => el('button', { type: 'button', className, onclick, ...props }, label);
-    function dateKey(date) {
-        const pad = n => String(n).padStart(2, '0');
-        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-    }
-    function dayStart(key) {
-        const [y, m, d] = key.split('-').map(Number);
-        return new Date(y, m - 1, d);
-    }
-    function shiftDay(key, amount) {
-        const date = dayStart(key);
-        date.setDate(date.getDate() + amount);
-        return dateKey(date);
-    }
     const uid = () => window.StarwishFirebase?.getUid() || null;
     const clock = time => new Date(time).toLocaleTimeString(getLang(), { hour: '2-digit', minute: '2-digit', hour12: false });
     const clip = (text, max) => (text.length > max ? `${text.slice(0, max)}…` : text);
     const sound = name => { try { sfx[name](); } catch {} };
     const autoOn = () => localStorage.getItem(AUTO_KEY) !== '0';
 
-    function toast(message) {
-        const node = el('div', { className: 'simple-toast' }, message);
-        document.body.append(node);
-        setTimeout(() => node.remove(), 3200);
-    }
     function fail(error) { console.warn('[diary]', error); toast(t('儲存失敗，請稍後再試。')); }
 
     // --- 儲存 ---
@@ -81,7 +52,7 @@
     }
     const contentOf = date => (draft?.date === date ? draft.content : entries.get(date)?.content || '');
 
-    // --- 對話紀錄（語音聊天每一輪由 app.js 呼叫） ---
+    // --- 對話紀錄（語音聊天每一輪由 speech.js 呼叫） ---
     function addChat(messages) {
         if (!uid()) return;
         const byDate = new Map();
@@ -97,8 +68,8 @@
 
     // --- 當天的素材 ---
     async function material(date) {
-        const from = dayStart(date).toISOString();
-        const to = new Date(dayStart(shiftDay(date, 1)).getTime() - 1).toISOString();
+        const from = parseDay(date).toISOString();
+        const to = new Date(parseDay(addDays(date, 1)).getTime() - 1).toISOString();
         const [chats, times] = await Promise.all([
             readRange('chats', { from: date, to: date }),
             readRange('timeEntries', { from, to }),
@@ -174,7 +145,7 @@ Time log:\n${JSON.stringify(source.spent)}`;
             status = before.trim() ? t('已整理完成，整理前的版本有保留。') : t('日記已儲存');
             // 等畫面更新成新內容後再播；內容提到傷害自己時不播
             if (!auto && !DISTRESS.test(content)) setTimeout(() => {
-                if (open && day === date) window.StarwishFx?.writeDiary(textarea, content, MOODS.find(m => m[0] === entries.get(date)?.mood)?.[1]);
+                if (nav.isOpen() && day === date) window.StarwishFx?.writeDiary(textarea, content, MOODS.find(m => m[0] === entries.get(date)?.mood)?.[1]);
             });
             return true;
         } catch (error) {
@@ -193,7 +164,7 @@ Time log:\n${JSON.stringify(source.spent)}`;
         if (!owner || !autoOn() || !hasAiQuota()) return;
         await window.StarwishFirebase.whenSynced();
         if (uid() !== owner || !window.StarwishFirebase.isSynced() || !navigator.onLine) return;
-        const date = shiftDay(dateKey(new Date()), -1);
+        const date = addDays(todayKey(), -1);
         const mark = `${owner}:${date}`;
         if (localStorage.getItem(CATCHUP_KEY) === mark) return;
         try {
@@ -206,7 +177,7 @@ Time log:\n${JSON.stringify(source.spent)}`;
 
     // 語音聊天和教練用的記憶：最近幾天的日記
     function memoryText(days = 30) {
-        const from = shiftDay(dateKey(new Date()), 1 - days);
+        const from = addDays(todayKey(), 1 - days);
         const blocks = [...entries.values()].filter(e => e.date >= from && e.content.trim())
             .sort((a, b) => a.date.localeCompare(b.date))
             .map(e => `${e.date}\n${clip(e.content.trim(), 400)}`);
@@ -248,7 +219,7 @@ Time log:\n${JSON.stringify(source.spent)}`;
             return [`========== ${e.date}${mood ? ` ${mood[1]} ${t(mood[2])}` : ''} ==========`, e.content.trim(),
                 ...(e.tags.length ? [e.tags.map(x => `#${x}`).join(' ')] : []), ''];
         });
-        _triggerDownload(new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/plain;charset=utf-8' }), `starwish-diary-${dateKey(new Date())}.txt`);
+        _triggerDownload(new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/plain;charset=utf-8' }), `starwish-diary-${todayKey()}.txt`);
     }
     // 同一網域的語音日記網站留下的瀏覽器資料；同一天兩邊都有就接在一起
     function oldDiaries() {
@@ -277,7 +248,7 @@ Time log:\n${JSON.stringify(source.spent)}`;
     const exportButton = button('secondary-button', '', exportTxt);
     const monthLabel = el('strong', { className: 'dy-month' });
     const nextMonth = button('dy-arrow', '›', () => moveMonth(1), { 'aria-label': '>' });
-    const todayButton = button('secondary-button', '', () => select(dateKey(new Date())));
+    const todayButton = button('secondary-button', '', () => select(todayKey()));
     const grid = el('div', { className: 'dy-grid' });
     const dayLabel = el('h3', {});
     const moodRow = el('div', { className: 'dy-moods' });
@@ -318,7 +289,7 @@ Time log:\n${JSON.stringify(source.spent)}`;
     function moveMonth(amount) {
         const [y, m] = month.split('-').map(Number);
         const next = dateKey(new Date(y, m - 1 + amount, 1)).slice(0, 7);
-        const today = dateKey(new Date());
+        const today = todayKey();
         if (next > today.slice(0, 7)) return;
         const last = [...entries.values()].filter(e => e.date.startsWith(next) && e.content.trim()).map(e => e.date).sort().pop();
         select(next === today.slice(0, 7) ? today : last || `${next}-01`);
@@ -326,7 +297,7 @@ Time log:\n${JSON.stringify(source.spent)}`;
 
     function renderGrid() {
         const [y, m] = month.split('-').map(Number);
-        const today = dateKey(new Date());
+        const today = todayKey();
         monthLabel.textContent = new Date(y, m - 1, 1).toLocaleDateString(getLang(), { year: 'numeric', month: 'long' });
         nextMonth.disabled = month >= today.slice(0, 7);
         const cells = [];
@@ -350,18 +321,14 @@ Time log:\n${JSON.stringify(source.spent)}`;
     }
 
     function render() {
-        if (!open) return;
-        const host = document.querySelector(window.matchMedia('(min-width: 1024px)').matches ? '.pc-main-content' : '#mobile-ui');
-        if (page.parentElement !== host) {
-            if (host.id === 'mobile-ui') host.querySelector('.mobile-main').after(page);
-            else host.append(page);
-        }
+        if (!nav.isOpen()) return;
+        nav.place();
         const entry = entries.get(day);
         title.textContent = `✎ ${t('日記')}`;
         exportButton.textContent = t('匯出 TXT');
         todayButton.textContent = t('今天');
         renderGrid();
-        dayLabel.textContent = dayStart(day).toLocaleDateString(getLang(), { month: 'long', day: 'numeric', weekday: 'long' });
+        dayLabel.textContent = parseDay(day).toLocaleDateString(getLang(), { month: 'long', day: 'numeric', weekday: 'long' });
         moodRow.replaceChildren(...MOODS.map(([id, icon, name]) => button(entry?.mood === id ? 'on' : '', icon,
             () => { flush(); save(day, { mood: entry?.mood === id ? null : id }); sound('nav'); render(); },
             { title: t(name), 'aria-label': t(name), 'aria-pressed': String(entry?.mood === id) })));
@@ -434,48 +401,18 @@ Time log:\n${JSON.stringify(source.spent)}`;
     }
 
     // --- 開關這一頁 ---
-    const navButtons = [
-        button('pc-nav-item', [el('span', { className: 'nav-symbol', 'aria-hidden': 'true' }, '✎'), el('span', { className: 'pc-nav-text' })], null, { 'data-page': 'diary' }),
-        button('view-popup-item', '', null, { 'data-page': 'diary' }),
-    ];
-    (document.querySelector('.pc-nav-item[data-page="time"]') || document.querySelector('.pc-nav-view[data-view="labels"]')).after(navButtons[0]);
-    document.querySelector('[data-view-popup]').append(navButtons[1]);
-    function labelNav() {
-        navButtons[0].querySelector('.pc-nav-text').textContent = t('日記');
-        navButtons[1].textContent = `✎ ${t('日記')}`;
-    }
-
-    function setOpen(value, otherPage) {
-        if (!value) { flush(); stopVoice(); }
-        open = value;
-        document.body.classList.toggle('page-diary', open);
-        page.hidden = !open;
-        navButtons[0].classList.toggle('pc-nav-active', open);
-        navButtons[1].classList.toggle('view-popup-active', open);
-        if (open) {
-            document.querySelectorAll('[data-view]').forEach(b => b.classList.remove('pc-nav-active', 'view-popup-active'));
+    const nav = window.StarwishPages.add({
+        id: 'diary', icon: '✎', label: () => t('日記'), page,
+        onOpen() {
             status = '';
-            select(dateKey(new Date()));
-        } else if (!otherPage) {
-            renderNavActive();
-            renderList();
-        }
-    }
-
-    document.addEventListener('click', event => {
-        const nav = event.target.closest('[data-view], [data-page]');
-        if (nav?.dataset.page === 'diary') {
-            sound('nav');
-            document.querySelector('[data-view-popup]').hidden = true;
-            setOpen(true);
-        } else if (nav && open) {
-            setOpen(false, !!nav.dataset.page);
-        } else if (open && event.target.closest('[data-add-blank]')) {
-            event.stopPropagation(); // 手機底部的「＋」在這一頁是寫今天的日記
-            select(dateKey(new Date()));
+            select(todayKey());
+        },
+        onClose() { flush(); stopVoice(); },
+        onAdd() { // 寫今天的日記
+            select(todayKey());
             textarea.focus();
-        }
-    }, true);
+        },
+    });
 
     // --- 登入狀態與資料監聽 ---
     function unwatch() {
@@ -489,11 +426,7 @@ Time log:\n${JSON.stringify(source.spent)}`;
         ideas.clear();
         textarea.value = '';
     }
-    const wrap = (name, after) => {
-        const original = window[name];
-        window[name] = (...args) => { original?.(...args); after(); };
-    };
-    wrap('onFirebaseSignedIn', () => {
+    after('onFirebaseSignedIn', () => {
         unwatch();
         stopWatching = window.StarwishData.watch('diary', list => {
             entries = new Map(list.filter(e => e.date).map(e => [e.date, e]));
@@ -502,11 +435,10 @@ Time log:\n${JSON.stringify(source.spent)}`;
         });
         catchUp();
     });
-    wrap('onFirebaseSignedOut', () => { unwatch(); if (open) setOpen(false); });
-    wrap('onLangChange', () => { labelNav(); render(); });
+    after('onFirebaseSignedOut', () => { unwatch(); nav.close(); });
+    after('onLangChange', render);
 
     window.matchMedia('(min-width: 1024px)').addEventListener('change', render);
     window.addEventListener('pagehide', flush);
-    labelNav();
     window.StarwishDiary = { addChat, memoryText, hasEntry: date => !!contentOf(date).trim() };
 })();

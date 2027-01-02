@@ -41,7 +41,7 @@
 
     function watch(getValue, toSnapshot, args) {
         const onNext = args.find(arg => typeof arg === 'function');
-        let last;
+        let last = null;
         const notify = () => {
             const value = getValue();
             const key = JSON.stringify(value);

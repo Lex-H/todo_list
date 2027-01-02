@@ -1,9 +1,11 @@
 // === AI 教練：訂目標、拆成計畫和待辦、每天挑三件事、每週檢討 ===
-// 教練不另外存待辦：確認後的目標和計畫由 plans.js 存進去，待辦就是 app.js 裡同一份。
+// 教練不另外存待辦：確認後的目標和計畫由 plans.js 存進去，待辦就是 store.js 裡同一份。
 // 「今天的三件事」由固定規則從計畫挑出來，不用 AI，也不扣次數。
 // 用 AI 的只有拆解目標、請教練修改、每週檢討，各扣 1 次額度；AI 的建議都要使用者按下確認才會生效。
 (function () {
     const Ai = window.StarwishAi;
+    const { el, button, toast, after, newId } = window.StarwishUi;
+    const { dateKey, parseDay, addDays, todayKey, weekStart } = window.StarwishDates;
     const TALK_KEY = 'starwish_coach_talk_';   // + uid；還沒確認的對話和草稿，重新整理網頁後可以接著做
     const SKIP_KEY = 'starwish_coach_skip';    // { date, ids }：今天按過「換一件」的待辦
     const MUTE_KEY = 'starwish_coach_mute';    // '1' 代表不念出來
@@ -22,7 +24,6 @@
     let reviews = [];
     let unsubscribe = [];
     let owner = null;           // 目前登入的帳號
-    let open = false;
     let talk = null;            // 進行中的對話，見 newTalk()
     let talkBusy = false;
     let talkStatus = '';
@@ -32,38 +33,12 @@
     let reviewStatus = '';
 
     // --- 小工具 ---
-    function el(tag, props, ...children) {
-        const node = document.createElement(tag);
-        Object.entries(props || {}).forEach(([key, value]) => {
-            if (value == null) return;
-            if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
-            else if (key in node) node[key] = value;
-            else node.setAttribute(key, value);
-        });
-        node.append(...children.flat().filter(child => child != null && child !== false));
-        return node;
-    }
-    const button = (className, label, onclick, props) => el('button', { type: 'button', className, onclick, ...props }, label);
-    const pad = n => String(n).padStart(2, '0');
-    const dateKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-    const parseDay = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
-    const today = () => dateKey(new Date());
-    function shiftDay(key, amount) {
-        const date = parseDay(key);
-        date.setDate(date.getDate() + amount);
-        return dateKey(date);
-    }
     const isDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(parseDay(value)) === value;
     const text = (value, max = 200) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
     const list = value => (Array.isArray(value) ? value : []);
     const language = () => window.I18N?.LANG_EN_NAMES[getLang()] || 'Traditional Chinese';
     const duration = minutes => (minutes < 60 ? t('{n} 分鐘', { n: minutes })
         : t('{h} 小時 {m} 分', { h: Math.floor(minutes / 60), m: minutes % 60 }));
-    function toast(message) {
-        const node = el('div', { className: 'simple-toast' }, message);
-        document.body.append(node);
-        setTimeout(() => node.remove(), 3200);
-    }
     const helpLine = () => el('p', { className: 'co-help' },
         t('如果你現在很難受，可以撥打安心專線（台灣），或聯絡當地的緊急服務：'), ' ', el('a', { href: 'tel:1925' }, '1925'));
 
@@ -98,7 +73,7 @@
         }).sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order || (a.stage === b.stage ? 0 : a.stage - b.stage) || a.i - b.i)
             .map(item => item.todo);
     }
-    const picksFor = (day = today()) => rankFor(day).slice(0, PICKS);
+    const picksFor = (day = todayKey()) => rankFor(day).slice(0, PICKS);
 
     // --- 給語音對話用的背景 ---
     function contextText() {
@@ -203,13 +178,13 @@
         })),
     });
     const persona = () => `${getCharacter().persona.en} Right now you are also the user's coach: wise, calm and empathetic, good at untangling thoughts and breaking a big thing into small steps the user can really do. You never blame, shame or lecture.`;
-    const todayText = () => `${today()} (${new Date().toLocaleDateString('en', { weekday: 'long' })})`;
+    const todayText = () => `${todayKey()} (${new Date().toLocaleDateString('en', { weekday: 'long' })})`;
 
     function planPrompt(request) {
         const { answers, followed, draft } = talk;
         const busy = new Map();     // 其他計畫已經排進哪幾週，避免疊在一起
-        todos.filter(todo => !todo.completed && todo.planId && todo.due >= today()).forEach(todo => {
-            const week = mondayOf(todo.due.slice(0, 10));
+        todos.filter(todo => !todo.completed && todo.planId && todo.due >= todayKey()).forEach(todo => {
+            const week = weekStart(todo.due.slice(0, 10));
             busy.set(week, (busy.get(week) || 0) + (todo.estimateMinutes || 30));
         });
         const canAsk = !followed && !draft;
@@ -237,7 +212,7 @@ Change the draft as the user asks and return the whole plan again, keeping what 
     }
 
     // 把 AI 回傳的內容整理成一定能存的草稿；日期不合理的修正，沒有任何待辦就當作失敗
-    function cleanDraft(raw, now = today()) {
+    function cleanDraft(raw, now = todayKey()) {
         const dueDate = isDay(raw?.dueDate) && raw.dueDate >= now ? raw.dueDate : '';
         const clamp = value => {
             if (!isDay(value)) return '';
@@ -267,11 +242,10 @@ Change the draft as the user asks and return the whole plan again, keeping what 
         ...stage, title: stage.title.trim(),
         tasks: stage.tasks.filter(task => task.on && task.title.trim()).map(({ title, due, minutes }) => ({ title: title.trim(), due, minutes })),
     })).filter(stage => stage.tasks.length);
-    function mondayOf(day) { return shiftDay(day, -((parseDay(day).getDay() + 6) % 7)); }
     function peakWeek(stages) {
         const weeks = new Map();
         stages.flatMap(stage => stage.tasks).filter(task => isDay(task.due)).forEach(task => {
-            const week = mondayOf(task.due);
+            const week = weekStart(task.due);
             weeks.set(week, (weeks.get(week) || 0) + (task.minutes || 0));
         });
         return Math.max(0, ...weeks.values());
@@ -376,8 +350,8 @@ Change the draft as the user asks and return the whole plan again, keeping what 
         return Math.round(ms / 60000);
     }
     function weekStats() {
-        const now = today();
-        const from = shiftDay(now, -6);
+        const now = todayKey();
+        const from = addDays(now, -6);
         const own = planTodos();
         const planned = own.filter(todo => todo.due && todo.due.slice(0, 10) >= from && todo.due.slice(0, 10) <= now);
         return {
@@ -397,7 +371,7 @@ Change the draft as the user asks and return the whole plan again, keeping what 
         })),
     });
     function reviewMaterial() {
-        const from = shiftDay(today(), -6);
+        const from = addDays(todayKey(), -6);
         const own = planTodos().filter(todo => !todo.completed || doneOn(todo) >= from)
             .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 80);
         const tasks = new Map(own.map((todo, i) => [`t${i + 1}`, todo]));
@@ -444,7 +418,7 @@ Diary: ${JSON.stringify(diary)}`;
     }
 
     // 只留下對得到待辦、真的做得到的建議
-    function cleanChanges(raw, tasks, stages, now = today()) {
+    function cleanChanges(raw, tasks, stages, now = todayKey()) {
         const used = new Set();
         return list(raw).slice(0, 12).map(change => {
             const todo = tasks.get(change?.task);
@@ -483,12 +457,12 @@ Diary: ${JSON.stringify(diary)}`;
             if (!message) throw new Error(t('AI 回傳內容不完整，請再試一次。'));
             if (owner !== mine) return;
             saveReview({
-                id: today(), date: today(), created: new Date().toISOString(), message,
+                id: todayKey(), date: todayKey(), created: new Date().toISOString(), message,
                 wins: list(raw.wins).map(win => text(win, 300)).filter(Boolean).slice(0, 3),
                 changes: cleanChanges(raw.changes, tasks, stages),
             });
             reviewStatus = '';
-            if (localStorage.getItem(MUTE_KEY) !== '1' && open) Ai.speak(message);
+            if (localStorage.getItem(MUTE_KEY) !== '1' && nav.isOpen()) Ai.speak(message);
         } catch (error) {
             console.warn('[coach]', error);
             if (owner === mine) reviewStatus = t('教練沒有回應：{msg}', { msg: error.message });
@@ -505,7 +479,7 @@ Diary: ${JSON.stringify(diary)}`;
     function applyChanges(item) {
         const now = new Date().toISOString();
         const make = (title, extra) => ({
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, summary: title, ...newTodoBase(), timeBucket: 'inbox', categories: [], ...extra,
+            id: newId(), summary: title, ...newTodoBase(), timeBucket: 'inbox', categories: [], ...extra,
         });
         const picked = item.changes.filter(change => change.on && !change.applied);
         if (!picked.length) return;
@@ -542,7 +516,7 @@ Diary: ${JSON.stringify(diary)}`;
 
     async function loadWeek() {
         const mine = owner;
-        const list = await window.StarwishData.all('timeEntries', { from: parseDay(shiftDay(today(), -6)).toISOString() });
+        const list = await window.StarwishData.all('timeEntries', { from: parseDay(addDays(todayKey(), -6)).toISOString() });
         if (owner === mine) entries = list;
     }
 
@@ -571,7 +545,7 @@ Diary: ${JSON.stringify(diary)}`;
     }
 
     function renderToday() {
-        const ranked = rankFor(today());
+        const ranked = rankFor(todayKey());
         const picks = ranked.slice(0, PICKS);
         renderHero(picks);
         todayCard.hidden = !picks.length;
@@ -584,7 +558,7 @@ Diary: ${JSON.stringify(diary)}`;
                 const plan = plans.find(item => item.id === String(todo.planId));
                 const goal = goals.find(item => item.id === plan?.goalId);
                 const due = todo.due?.slice(0, 10);
-                const meta = [goal?.title || plan?.title, due && (due < today() && !todo.completed ? t('原定 {date}', { date: due }) : due),
+                const meta = [goal?.title || plan?.title, due && (due < todayKey() && !todo.completed ? t('原定 {date}', { date: due }) : due),
                     todo.estimateMinutes && duration(todo.estimateMinutes)].filter(Boolean).join(' · ');
                 return el('div', { className: `todo-item co-pick${todo.completed ? ' completed' : ''}`, 'data-id': String(todo.id) },
                     button('check-box', '', () => { todo.completed ? sfx.uncheck() : sfx.complete(); toggleTodo(todo.id); }, {
@@ -593,7 +567,7 @@ Diary: ${JSON.stringify(diary)}`;
                     }),
                     button('item-text co-pick-text', [el('span', {}, `${i + 1}. ${todo.summary}`), el('small', {}, meta)], () => openEditModal(todo.id)),
                     spare && !todo.completed && button('task-action', '↻', () => {
-                        localStorage.setItem(SKIP_KEY, JSON.stringify({ date: today(), ids: [...skipped(today()), String(todo.id)] }));
+                        localStorage.setItem(SKIP_KEY, JSON.stringify({ date: todayKey(), ids: [...skipped(todayKey()), String(todo.id)] }));
                         sfx.nav();
                         renderToday();
                     }, { title: t('今天先換一件'), 'aria-label': t('今天先換一件') }));
@@ -606,8 +580,8 @@ Diary: ${JSON.stringify(diary)}`;
 
     const chipsFor = {
         due: () => {
-            const picker = el('input', { type: 'date', className: 'edit-field-input', min: today(), 'aria-label': t('期限'), onchange: event => { if (event.target.value) answer(event.target.value); } });
-            return [[t('1 個月'), 30], [t('3 個月'), 90], [t('半年'), 182]].map(([label, days]) => button('co-chip-button', label, () => answer(`${label} (${shiftDay(today(), days)})`)))
+            const picker = el('input', { type: 'date', className: 'edit-field-input', min: todayKey(), 'aria-label': t('期限'), onchange: event => { if (event.target.value) answer(event.target.value); } });
+            return [[t('1 個月'), 30], [t('3 個月'), 90], [t('半年'), 182]].map(([label, days]) => button('co-chip-button', label, () => answer(`${label} (${addDays(todayKey(), days)})`)))
                 .concat(button('co-chip-button', t('沒有期限'), () => answer(t('沒有期限'))), picker);
         },
         time: () => [1, 3, 5, 10].map(n => button('co-chip-button', t('{n} 小時', { n }), () => answer(t('{n} 小時', { n })))),
@@ -615,7 +589,7 @@ Diary: ${JSON.stringify(diary)}`;
     };
 
     function renderTalk() {
-        if (!open) return;
+        if (!nav.isOpen()) return;
         const typing = document.activeElement?.dataset?.coachInput;
         const mute = localStorage.getItem(MUTE_KEY) === '1';
         const muteButton = button('co-link', mute ? `🔇 ${t('不念出來')}` : `🔊 ${t('念出來')}`, () => {
@@ -730,7 +704,7 @@ Diary: ${JSON.stringify(diary)}`;
     }
 
     function renderReview() {
-        if (!open) return;
+        if (!nav.isOpen()) return;
         const own = planTodos();
         reviewCard.hidden = !own.length;
         if (!own.length) return;
@@ -753,18 +727,14 @@ Diary: ${JSON.stringify(diary)}`;
                     el('input', { type: 'checkbox', checked: change.on, disabled: change.applied, onchange: event => { change.on = event.target.checked; } }),
                     el('span', {}, describe(change), change.applied && ` ✓ ${t('已套用')}`, change.why && el('small', {}, change.why)))),
                 apply),
-            button(waiting ? 'secondary-button' : 'primary-button', reviewBusy ? t('正在回顧這一週…') : last?.date === today() ? t('重新檢討') : t('和教練檢討這一週'), review, { disabled: reviewBusy }),
+            button(waiting ? 'secondary-button' : 'primary-button', reviewBusy ? t('正在回顧這一週…') : last?.date === todayKey() ? t('重新檢討') : t('和教練檢討這一週'), review, { disabled: reviewBusy }),
             el('p', { className: 'co-muted', role: 'status' }, reviewStatus),
         ].filter(Boolean));
     }
 
     function renderAll() {
-        if (!open) return;
-        const host = document.querySelector(window.matchMedia('(min-width: 1024px)').matches ? '.pc-main-content' : '#mobile-ui');
-        if (page.parentElement !== host) {
-            if (host.id === 'mobile-ui') host.querySelector('.mobile-main').after(page);
-            else host.append(page);
-        }
+        if (!nav.isOpen()) return;
+        nav.place();
         title.textContent = `❖ ${t('教練')}`;
         privacy.textContent = t('拆解目標和檢討各用 1 次 AI。相關的目標、計畫、待辦、時間紀錄和最近 7 天的日記會送到 Google Gemini。');
         renderToday();
@@ -772,53 +742,24 @@ Diary: ${JSON.stringify(diary)}`;
         renderReview();
     }
     // 資料變動時只更新這兩塊，不動正在打字的對話和草稿
-    const refresh = () => { if (open) { renderToday(); renderReview(); } };
+    const refresh = () => { if (nav.isOpen()) { renderToday(); renderReview(); } };
 
     // --- 開關這一頁 ---
-    const navButtons = [
-        button('pc-nav-item', [el('span', { className: 'nav-symbol', 'aria-hidden': 'true' }, '❖'), el('span', { className: 'pc-nav-text' })], null, { 'data-page': 'coach', 'data-no-i18n': '' }),
-        button('view-popup-item', '', null, { 'data-page': 'coach', 'data-no-i18n': '' }),
-    ];
-    document.querySelector('.pc-nav-item[data-page="diary"]').after(navButtons[0]);
-    document.querySelector('[data-view-popup]').append(navButtons[1]);
-    function labelNav() {
-        navButtons[0].querySelector('.pc-nav-text').textContent = t('教練');
-        navButtons[1].textContent = `❖ ${t('教練')}`;
-    }
-    const showPage = () => { if (!open) navButtons[0].click(); };   // 走選單，其他開著的頁面才會一起關掉
-
-    function setOpen(value, otherPage) {
-        open = value;
-        document.body.classList.toggle('page-coach', open);
-        page.hidden = !open;
-        navButtons[0].classList.toggle('pc-nav-active', open);
-        navButtons[1].classList.toggle('view-popup-active', open);
-        if (open) {
-            document.querySelectorAll('[data-view]').forEach(b => b.classList.remove('pc-nav-active', 'view-popup-active'));
+    const nav = window.StarwishPages.add({
+        id: 'coach', icon: '❖', label: () => t('教練'), page,
+        onOpen(wasOpen) {
+            if (wasOpen) return;
             page.scrollTop = 0;
             renderAll();
             if (owner) loadWeek().then(refresh).catch(error => console.warn('[coach]', error));
-        } else {
-            stopVoice();
-            Ai.stopSpeaking();
-            if (!otherPage) { renderNavActive(); renderList(); }
-        }
-    }
-
-    document.addEventListener('click', event => {
-        const nav = event.target.closest('[data-view], [data-page]');
-        if (nav?.dataset.page === 'coach') {
-            sfx.nav();
-            document.querySelector('[data-view-popup]').hidden = true;
-            if (!open) setOpen(true);
-        } else if (nav && open) {
-            setOpen(false, !!nav.dataset.page);
-        } else if (open && event.target.closest('[data-add-blank]')) {
-            event.stopPropagation(); // 手機底部的「＋」在這一頁是訂新目標
+        },
+        onClose() { stopVoice(); Ai.stopSpeaking(); },
+        onAdd() { // 訂新目標
             if (talk) talkCard.scrollIntoView();
             else if (loaded.goals && loaded.plans && !failed) start();
-        }
-    }, true);
+        },
+    });
+    const showPage = () => { if (!nav.isOpen()) nav.open(); };
 
     // --- 登入狀態與資料監聽 ---
     function unwatch() {
@@ -856,24 +797,19 @@ Diary: ${JSON.stringify(diary)}`;
             }),
         ];
         renderAll();
-        if (open) loadWeek().then(refresh).catch(error => console.warn('[coach]', error));
+        if (nav.isOpen()) loadWeek().then(refresh).catch(error => console.warn('[coach]', error));
     }
-    const wrap = (name, after) => {
-        const original = window[name];
-        window[name] = (...args) => { original?.(...args); after(); };
-    };
-    wrap('renderList', refresh);
-    wrap('onFirebaseSignedIn', watch);
-    wrap('onFirebaseSignedOut', () => {
+    after('renderList', refresh);
+    after('onFirebaseSignedIn', watch);
+    after('onFirebaseSignedOut', () => {
         // 對話裡有私人內容，登出就清掉
         if (owner) localStorage.removeItem(TALK_KEY + owner);
         unwatch();
         owner = null;
-        if (open) setOpen(false);
+        nav.close();
     });
-    wrap('onLangChange', () => { labelNav(); renderAll(); });
+    after('onLangChange', renderAll);
 
     window.matchMedia('(min-width: 1024px)').addEventListener('change', renderAll);
-    labelNav();
     window.StarwishCoach = { start, picksFor, contextText, cleanDraft, cleanChanges };
 })();

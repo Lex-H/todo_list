@@ -6,7 +6,7 @@ function newTodoBase() {
     const timeBucket = currentView === 'labels' ? 'inbox' : (currentView in TIME_BUCKET_LABELS ? currentView : 'inbox');
     const categories = currentView === 'labels' && activeLabel !== ALL_LABELS ? [activeLabel] : [];
     return {
-        uid: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}@starwish`,
+        uid: `${StarwishUi.newId()}@starwish`,
         type: 'todo',
         description: '', location: '',
         dtstart: null, dtend: null, due: null, allDay: false,
@@ -26,7 +26,7 @@ function newTodoBase() {
 function addBlankTodo() {
     if (currentView === 'calendar') { window.StarwishCalendar?.focusAdd(); return; }
     sfx.add();
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const id = StarwishUi.newId();
     const todo = { id, summary: '', ...newTodoBase() };
     recordUndo();
     todos.unshift(todo);
@@ -41,7 +41,7 @@ function addBlankTodoAfter(todoId, listContainer) {
     const currentTodo = todos[currentIndex];
     if (!currentTodo) return;
     const blankTodo = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        id: StarwishUi.newId(),
         summary: '',
         ...newTodoBase(),
         timeBucket: StarwishDates.bucketOf(currentTodo), // 上一筆可能是依日期歸到這個視圖的
@@ -179,7 +179,7 @@ function showViewChangeToast(message) {
 
 function addTodo(text, extraCategories = []) {
     recordUndo();
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const id = StarwishUi.newId();
     const base = newTodoBase();
     const categories = [...new Set([...base.categories, ...extraCategories])];
     todos.unshift({ id, summary: text, ...base, categories });

@@ -117,7 +117,7 @@ function _parseIcalBlock(block) {
     }
     if (!f['SUMMARY']) return null;
     return migrateTodo({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        id: StarwishUi.newId(),
         uid: f['UID'],
         summary: _icalUnescape(f['SUMMARY']||''),
         description: _icalUnescape(f['DESCRIPTION']||''),

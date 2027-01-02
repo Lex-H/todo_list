@@ -1,76 +1,8 @@
-// === 日曆頁，以及依日期自動歸類「今天／本周／本月」 ===
-// 日曆不另外存資料：顯示與修改的都是 app.js 裡同一份待辦。
+// === 日曆頁 ===
+// 日曆不另外存資料：顯示與修改的都是 store.js 裡同一份待辦。
 // Google 行程由 gcal.js 讀取，還沒變成待辦的只顯示、不儲存；點開或拖曳時才變成待辦。
-// 這個檔案要排在 app.js 前面（app.js 一開始畫清單就會用到歸類），畫面部分等 DOMContentLoaded 才啟動。
 (function () {
-    // --- 日期（一律用裝置當地的 'YYYY-MM-DD'） ---
-    const pad = n => String(n).padStart(2, '0');
-    const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-    const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return key(d); };
-    const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
-    const todayKey = () => key(new Date());
-    const weekStart = s => addDays(s, -((parse(s).getDay() + 6) % 7)); // 週一開始
-    const isUtc = value => /(Z|[+-]\d\d:?\d\d)$/.test(value);
-    // 匯入的資料可能帶時區，換成當地日期；其他直接取前 10 碼
-    const dateOf = value => {
-        if (!value) return null;
-        return value.length > 10 && isUtc(value) ? key(new Date(value)) : value.slice(0, 10);
-    };
-    const timeOf = value => {
-        if (!value || value.length <= 10) return '';
-        if (!isUtc(value)) return value.slice(11, 16);
-        const d = new Date(value);
-        return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    };
-
-    // --- 自動歸類 ---
-    // 有日期的待辦依日期決定；沒有日期的沿用手動選的分類。只在顯示時計算，不改存檔內容。
-    function bucketOf(todo, today = todayKey()) {
-        const start = dateOf(todo.dtstart) || dateOf(todo.dtend);
-        const end = dateOf(todo.dtend) || start;
-        const due = dateOf(todo.due);
-        if (!start && !due) return todo.timeBucket || 'inbox';
-        const last = [end, due].filter(Boolean).sort().pop();
-        if (last < today) {
-            // 過期的 Google 行程（不含由待辦寫過去的）和已完成的待辦收到「其他」；今天才勾掉的先留著
-            if (todo.completed) return todo.completedAt && key(new Date(todo.completedAt)) === today ? 'today' : 'other';
-            return String(todo.id).startsWith('gcal_') ? 'other' : 'today';
-        }
-        const first = [start, due].filter(Boolean).sort()[0];
-        if (first <= today) return 'today';
-        if (first <= addDays(weekStart(today), 6)) return 'week';
-        return first.slice(0, 7) === today.slice(0, 7) ? 'month' : 'other';
-    }
-
-    const hasDate = todo => Boolean(todo.due || todo.dtstart || todo.dtend);
-
-    // 本機時間的 YYYY-MM-DDTHH:mm
-    const localDateTime = date => `${key(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-
-    // 有指定幾點幾分（不是整天）
-    const isTimed = todo => (todo.dtstart || '').length > 10 && !todo.allDay;
-
-    window.StarwishDates = { bucketOf, hasDate, localDateTime, isTimed };
-
-    // --- 翻譯（欄位順序同 i18n.js：en, ja, zh-CN, de, fr, es, ko, pt, ru, id, vi, it） ---
-    window.I18N.extend({
-        '日曆': ['Calendar', 'カレンダー', '日历', 'Kalender', 'Calendrier', 'Calendario', '캘린더', 'Calendário', 'Календарь', 'Kalender', 'Lịch', 'Calendario'],
-        '月': ['Month', '月', '月', 'Monat', 'Mois', 'Mes', '월', 'Mês', 'Месяц', 'Bulan', 'Tháng', 'Mese'],
-        '週': ['Week', '週', '周', 'Woche', 'Semaine', 'Semana', '주', 'Semana', 'Неделя', 'Minggu', 'Tuần', 'Settimana'],
-        '日': ['Day', '日', '日', 'Tag', 'Jour', 'Día', '일', 'Dia', 'День', 'Hari', 'Ngày', 'Giorno'],
-        '上一頁': ['Previous', '前へ', '上一页', 'Zurück', 'Précédent', 'Anterior', '이전', 'Anterior', 'Назад', 'Sebelumnya', 'Trước', 'Precedente'],
-        '下一頁': ['Next', '次へ', '下一页', 'Weiter', 'Suivant', 'Siguiente', '다음', 'Próximo', 'Вперёд', 'Berikutnya', 'Sau', 'Successivo'],
-        '回到今天': ['Today', '今日へ', '回到今天', 'Heute', 'Aujourd\'hui', 'Hoy', '오늘로', 'Hoje', 'Сегодня', 'Hari ini', 'Hôm nay', 'Oggi'],
-        '在這天新增任務...': ['Add a task on this day...', 'この日にタスクを追加...', '在这天新增任务...', 'Aufgabe an diesem Tag hinzufügen...', 'Ajouter une tâche ce jour...', 'Añadir una tarea este día...', '이 날에 할 일 추가...', 'Adicionar tarefa neste dia...', 'Добавить задачу на этот день...', 'Tambah tugas di hari ini...', 'Thêm nhiệm vụ vào ngày này...', 'Aggiungi un\'attività in questo giorno...'],
-        '這天沒有安排。': ['Nothing planned for this day.', 'この日の予定はありません。', '这天没有安排。', 'Nichts für diesen Tag geplant.', 'Rien de prévu ce jour.', 'Nada previsto para este día.', '이 날은 일정이 없습니다.', 'Nada planejado para este dia.', 'На этот день ничего нет.', 'Tidak ada rencana hari ini.', 'Không có kế hoạch cho ngày này.', 'Niente in programma per questo giorno.'],
-        '截止': ['Due', '期限', '截止', 'Fällig', 'Échéance', 'Vence', '마감', 'Prazo', 'Срок', 'Tenggat', 'Hạn', 'Scadenza'],
-        '全天': ['All day', '終日', '全天', 'Ganztägig', 'Journée', 'Todo el día', '종일', 'Dia todo', 'Весь день', 'Sehari penuh', 'Cả ngày', 'Tutto il giorno'],
-        '實際紀錄': ['Tracked time', '実績', '实际记录', 'Erfasste Zeit', 'Temps suivi', 'Tiempo registrado', '실제 기록', 'Tempo registrado', 'Учтённое время', 'Waktu tercatat', 'Thời gian đã ghi', 'Tempo registrato'],
-        '進行中': ['Running', '進行中', '进行中', 'Läuft', 'En cours', 'En curso', '진행 중', 'Em andamento', 'Идёт', 'Berjalan', 'Đang chạy', 'In corso'],
-        'Google 行程讀取失敗：{msg}': ['Could not load Google events: {msg}', 'Google の予定を読み込めません：{msg}', 'Google 行程读取失败：{msg}', 'Google-Termine konnten nicht geladen werden: {msg}', 'Impossible de charger les événements Google : {msg}', 'No se pudieron cargar los eventos de Google: {msg}', 'Google 일정을 불러오지 못했습니다: {msg}', 'Falha ao carregar eventos do Google: {msg}', 'Не удалось загрузить события Google: {msg}', 'Gagal memuat acara Google: {msg}', 'Không tải được sự kiện Google: {msg}', 'Impossibile caricare gli eventi Google: {msg}'],
-        '有日期的任務會依日期自動歸類。': ['Dated tasks are grouped automatically by date.', '日付のあるタスクは日付で自動的に分類されます。', '有日期的任务会按日期自动归类。', 'Aufgaben mit Datum werden automatisch eingeordnet.', 'Les tâches datées sont classées automatiquement.', 'Las tareas con fecha se agrupan automáticamente.', '날짜가 있는 할 일은 날짜에 따라 자동 분류됩니다.', 'Tarefas com data são agrupadas automaticamente.', 'Задачи с датой распределяются автоматически.', 'Tugas bertanggal dikelompokkan otomatis.', 'Nhiệm vụ có ngày được tự động phân loại.', 'Le attività con data sono raggruppate automaticamente.'],
-    });
+    const { dateKey, parseDay, addDays, daysBetween, todayKey, weekStart, dateOf, timeOf } = window.StarwishDates;
 
     document.addEventListener('DOMContentLoaded', () => {
         const state = {
@@ -100,7 +32,7 @@
             node.addEventListener('click', onClick);
             return node;
         }
-        const format = (s, options) => new Intl.DateTimeFormat(getLang(), options).format(parse(s));
+        const format = (s, options) => new Intl.DateTimeFormat(getLang(), options).format(parseDay(s));
 
         function visibleRange() {
             if (state.mode === 'day') return [state.selected, state.selected];
@@ -111,7 +43,7 @@
             const month = state.selected.slice(0, 7);
             const from = weekStart(`${month}-01`);
             const [y, m] = month.split('-').map(Number);
-            const lastDay = key(new Date(y, m, 0));
+            const lastDay = dateKey(new Date(y, m, 0));
             return [from, addDays(weekStart(lastDay), 6)];
         }
 
@@ -157,7 +89,7 @@
             const range = `${from}_${to}`;
             if (!gcal?.isConnected() || state.eventsRange === range) return;
             state.eventsRange = range;
-            gcal.listRange(parse(from), parse(addDays(to, 1))).then(events => {
+            gcal.listRange(parseDay(from), parseDay(addDays(to, 1))).then(events => {
                 if (state.eventsRange !== range) return;
                 state.events = events;
                 state.eventsError = '';
@@ -185,8 +117,8 @@
             stopEntries();
             if (!wanted) return;
             state.entriesKey = wanted;
-            const from = parse(state.selected);
-            const to = parse(addDays(state.selected, 1));
+            const from = parseDay(state.selected);
+            const to = parseDay(addDays(state.selected, 1));
             state.stopEntries = window.StarwishData.watch('timeEntries', entries => {
                 state.entries = entries.filter(e => e.start && new Date(e.start) < to)
                     .sort((a, b) => a.start.localeCompare(b.start));
@@ -197,7 +129,7 @@
         // --- 修改待辦 ---
         function addOn(date, text) {
             const { cleanText, finalCategories, unknownTags } = applyHashTagsSync(text, []);
-            const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+            const id = StarwishUi.newId();
             const base = newTodoBase();
             recordUndo();
             const valarm = window.StarwishReminders?.defaultAlarms({ due: date }) || [];
@@ -320,7 +252,7 @@
             else if (state.mode === 'week') state.selected = addDays(state.selected, 7 * direction);
             else {
                 const [y, m] = state.selected.split('-').map(Number);
-                state.selected = key(new Date(y, m - 1 + direction, 1));
+                state.selected = dateKey(new Date(y, m - 1 + direction, 1));
             }
             sfx.nav();
             redraw();
@@ -369,7 +301,7 @@
                 cell.classList.toggle('outside', d.slice(0, 7) !== month);
                 cell.classList.toggle('today', d === todayKey());
                 cell.classList.toggle('selected', d === state.selected);
-                const number = button('cal-date', String(parse(d).getDate()), () => {}, format(d, { month: 'long', day: 'numeric' }));
+                const number = button('cal-date', String(parseDay(d).getDate()), () => {}, format(d, { month: 'long', day: 'numeric' }));
                 cell.append(number);
                 list.slice(0, 3).forEach(item => cell.append(chip(item)));
                 if (list.length > 3) cell.append(el('span', 'cal-more', `+${list.length - 3}`));
@@ -490,7 +422,7 @@
         }
 
         window.StarwishCalendar = {
-            // app.js 的 renderList() 會呼叫。回傳 true 代表目前顯示日曆，不用畫清單。
+            // list.js 的 renderList() 會呼叫。回傳 true 代表目前顯示日曆，不用畫清單。
             render(list, view) {
                 const active = view === 'calendar';
                 document.body.classList.toggle('calendar-open', active);

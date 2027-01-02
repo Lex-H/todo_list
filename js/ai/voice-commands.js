@@ -82,7 +82,7 @@ function applyVoiceCommands(command) {
             if (!text) results.push(t('有一項新增內容不完整，請再告訴我要新增什麼。'));
             else {
                 recordUndo(); changed = true;
-                const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+                const id = StarwishUi.newId();
                 let todo = { id, summary: text, ...newTodoBase() };
                 const when = spokenWhen(action);
                 if (when.date || when.time) todo = { ...todo, ...applyWhen(todo, when) };

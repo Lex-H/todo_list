@@ -1,5 +1,5 @@
 // === 日記和教練共用的 AI 工具：送出請求、語音輸入、念出文字 ===
-// 送出請求用 app.js 的 geminiRequest / geminiProxyRequest，次數由 ai-quota.js 計算（成功一次扣 1 次，念出文字不扣）。
+// 送出請求用 chat.js 的 geminiRequest / geminiProxyRequest，次數由 ai-quota.js 計算（成功一次扣 1 次，念出文字不扣）。
 window.StarwishAi = (() => {
     const MODEL = 'gemini-3.5-flash-lite';
     const SMART_MODEL = 'gemini-3.8-flash';   // 拆解目標用；代理伺服器的允許清單在 functions/index.js
