@@ -1,5 +1,6 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
+const { handleCalendarAuth } = require('./calendar');
 
 admin.initializeApp();
 
@@ -44,26 +45,32 @@ function setCorsHeaders(req, res) {
     res.set('Vary', 'Origin');
 }
 
+// 只接受網站自己送來的 POST；其他情況直接回應並回傳 false
+function isAllowedRequest(req, res) {
+    setCorsHeaders(req, res);
+
+    if (req.method === 'OPTIONS') {
+        res.status(204).send('');
+        return false;
+    }
+
+    if (req.method !== 'POST') {
+        res.status(405).json({ error: '只接受 POST 請求。' });
+        return false;
+    }
+
+    const origin = req.headers.origin || '';
+    if (!isAllowedOrigin(origin)) {
+        res.status(403).json({ error: '不允許的來源。' });
+        return false;
+    }
+    return true;
+}
+
 exports.geminiProxy = onRequest(
     { secrets: ['GEMINI_API_KEY'], region: 'asia-east1', timeoutSeconds: 120 },
     async (req, res) => {
-        setCorsHeaders(req, res);
-
-        if (req.method === 'OPTIONS') {
-            res.status(204).send('');
-            return;
-        }
-
-        if (req.method !== 'POST') {
-            res.status(405).json({ error: '只接受 POST 請求。' });
-            return;
-        }
-
-        const origin = req.headers.origin || '';
-        if (!isAllowedOrigin(origin)) {
-            res.status(403).json({ error: '不允許的來源。' });
-            return;
-        }
+        if (!isAllowedRequest(req, res)) return;
 
         const bodyStr = JSON.stringify(req.body);
         if (bodyStr.length > MAX_BODY_BYTES) {
@@ -93,6 +100,22 @@ exports.geminiProxy = onRequest(
         } catch (e) {
             console.error('[gemini] fetch error:', e.message);
             res.status(502).json({ error: 'AI 服務暫時無法連線，請稍後再試。' });
+        }
+    }
+);
+
+// Google 日曆雙向同步的授權，說明見 calendar.js
+exports.calendarAuth = onRequest(
+    { secrets: ['GOOGLE_OAUTH_CLIENT_SECRET'], region: 'asia-east1' },
+    async (req, res) => {
+        if (!isAllowedRequest(req, res)) return;
+        try {
+            const [status, body] = await handleCalendarAuth(req);
+            res.set('Cache-Control', 'no-store');
+            res.status(status).json(body);
+        } catch (e) {
+            console.error('[calendar]', e.message);
+            res.status(502).json({ error: 'unavailable' });
         }
     }
 );

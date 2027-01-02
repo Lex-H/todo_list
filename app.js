@@ -101,6 +101,7 @@ function migrateTodo(item) {
         recurrenceId: item.recurrenceId || null,
         gcalColorId: item.gcalColorId || null,
         gcalUpdated: item.gcalUpdated || null,
+        gcalBase: item.gcalBase || null,       // 上次和 Google 日曆同步時的內容，見 gcal-merge.js
         completedAt: item.completedAt || null,
     };
 }
@@ -210,6 +211,7 @@ function persistTodos() {
         persistPending();
         window.StarwishFirebase?.saveTodos(todos, pendingTodos);
     }
+    window.StarwishGcal?.onSaved();
     _scheduleFsPersist();
 }
 
@@ -1760,6 +1762,7 @@ document.querySelector('[data-delete-all-todos]').addEventListener('click', () =
     if (!window.confirm(t('再次確認：這會永久刪除全部待辦事項。要繼續嗎？'))) return;
     if (todos.length) recordUndo();
     todos = [];
+    window.StarwishGcal?.keepEvents();
     persistTodos();
     renderList();
     updateHistoryButtons();
@@ -1953,6 +1956,7 @@ function importJSON(file) {
                 .map(item => [String(item.id), migrateTodo(item)])).values()];
             recordUndo();
             todos = StarwishSchema.fixHierarchy(imported);
+            window.StarwishGcal?.keepEvents();
             if (Array.isArray(data.labels)) { userLabels = data.labels.filter(l => typeof l === 'string' && l.trim()); persistLabels(); }
             persistTodos(); renderList();
             setSettingsStatus(t('已匯入 {n} 筆任務。', { n: todos.length }));
@@ -2893,6 +2897,7 @@ function setTodosOwner(uid) {
 function replaceTodos(items) {
     todos = StarwishSchema.fixHierarchy(items);
     savedTodos = snapshotTodos();
+    window.StarwishGcal?.onReplaced();
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); } catch {}
     undoStack = [];
     redoStack = [];
@@ -2960,6 +2965,7 @@ window.onFirebaseInitialSync = function (cloudTodos, fresh) {
     if (fresh) StarwishSchema.markAll(pendingTodos, merged);
     replaceTodos(StarwishSchema.sortByOrder(merged));
     persistTodos();
+    window.StarwishGcal?.onSynced();
 };
 
 window.onFirebaseTodosUpdate = function (cloudTodos) {
