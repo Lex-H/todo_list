@@ -7,45 +7,78 @@
     <title>星願清單</title>
     <script src="branch-config.js"></script>
     <script>document.title = '星願清單 ' + BRANCH_LABEL;</script>
-    <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="time.css">
-    <link rel="stylesheet" href="diary.css">
-    <link rel="stylesheet" href="plans.css">
-    <link rel="stylesheet" href="calendar.css">
-    <link rel="stylesheet" href="game.css">
-    <link rel="stylesheet" href="coach.css">
-    <link rel="stylesheet" href="fit.css">
+    <script src="js/core/i18n.js"></script>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/time.css">
+    <link rel="stylesheet" href="css/diary.css">
+    <link rel="stylesheet" href="css/plans.css">
+    <link rel="stylesheet" href="css/calendar.css">
+    <link rel="stylesheet" href="css/game.css">
+    <link rel="stylesheet" href="css/coach.css">
+    <link rel="stylesheet" href="css/fit.css">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" href="assets/avatar-cat.png">
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
-    <script defer src="i18n.js"></script>
-    <script defer src="data.js"></script>
-    <script defer src="calendar.js"></script>
-    <script defer src="firebase.js"></script>
-    <script defer src="age.js"></script>
-    <script defer src="ai-quota.js"></script>
-    <script defer src="app.js"></script>
-    <script defer src="ai.js"></script>
-    <script defer src="time.js"></script>
-    <script defer src="diary-i18n.js"></script>
-    <script defer src="diary.js"></script>
-    <script defer src="bgm.js"></script>
-    <script defer src="plans-i18n.js"></script>
-    <script defer src="plans.js"></script>
+    <!-- 共用 -->
+    <script defer src="js/core/data.js"></script>
+    <script defer src="js/core/dates.js"></script>
+    <script defer src="js/core/ui.js"></script>
+    <script defer src="js/core/sfx.js"></script>
+    <script defer src="js/core/pages.js"></script>
+    <script defer src="js/pages/calendar.js"></script>
+    <!-- 登入與同步 -->
+    <script defer src="js/core/firebase.js"></script>
+    <script defer src="js/app/age.js"></script>
+    <script defer src="js/ai/ai-quota.js"></script>
+    <!-- 待辦清單 -->
+    <script defer src="js/todo/store.js"></script>
+    <script defer src="js/todo/local-file.js"></script>
+    <script defer src="js/todo/views.js"></script>
+    <script defer src="js/todo/list.js"></script>
+    <script defer src="js/todo/inline-edit.js"></script>
+    <script defer src="js/todo/drag.js"></script>
+    <script defer src="js/todo/edit-dialog.js"></script>
+    <script defer src="js/todo/view-dialog.js"></script>
+    <script defer src="js/todo/add.js"></script>
+    <script defer src="js/todo/nav-events.js"></script>
+    <!-- 設定、方案、廣告、備份 -->
+    <script defer src="js/app/settings.js"></script>
+    <script defer src="js/app/pro.js"></script>
+    <script defer src="js/app/settings-data.js"></script>
+    <script defer src="js/app/ads.js"></script>
+    <script defer src="js/app/admin.js"></script>
+    <script defer src="js/app/import-export.js"></script>
+    <!-- AI 對話 -->
+    <script defer src="js/ai/chat.js"></script>
+    <script defer src="js/ai/voice-commands.js"></script>
+    <script defer src="js/ai/speech.js"></script>
+    <script defer src="js/ai/ad-dialog.js"></script>
+    <script defer src="js/todo/suggestions.js"></script>
+    <!-- 啟動：第一次畫出畫面，接上登入狀態 -->
+    <script defer src="js/app/start.js"></script>
+    <script defer src="js/app/language.js"></script>
+    <script defer src="js/app/onboarding.js"></script>
+    <script defer src="js/app/account-todos.js"></script>
+    <script defer src="js/app/button-effects.js"></script>
+    <script defer src="js/app/auth-dialogs.js"></script>
+    <!-- 各功能頁面與附加功能 -->
+    <script defer src="js/ai/ai.js"></script>
+    <script defer src="js/pages/time.js"></script>
+    <script defer src="js/pages/diary.js"></script>
+    <script defer src="js/app/bgm.js"></script>
+    <script defer src="js/pages/plans.js"></script>
     <script async src="https://accounts.google.com/gsi/client"></script>
-    <script defer src="gcal-merge.js"></script>
-    <script defer src="gcal.js"></script>
-    <script defer src="reminders.js"></script>
-    <script defer src="game-i18n.js"></script>
-    <script defer src="fx.js"></script>
-    <script defer src="game.js"></script>
-    <script defer src="coach-i18n.js"></script>
-    <script defer src="coach.js"></script>
-    <script defer src="fit.js"></script>
-    <script defer src="games-entry.js"></script>
+    <script defer src="js/app/gcal-merge.js"></script>
+    <script defer src="js/app/gcal.js"></script>
+    <script defer src="js/app/reminders.js"></script>
+    <script defer src="js/pages/fx.js"></script>
+    <script defer src="js/pages/game.js"></script>
+    <script defer src="js/pages/coach.js"></script>
+    <script defer src="js/pages/fit.js"></script>
+    <script defer src="js/pages/games-entry.js"></script>
 </head>
 <body class="auth-locked">
     <div id="desktop-ui">
