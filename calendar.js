@@ -1,6 +1,6 @@
 // === 日曆頁，以及依日期自動歸類「今天／本周／本月」 ===
 // 日曆不另外存資料：顯示與修改的都是 app.js 裡同一份待辦。
-// Google 行程由 gcal.js 讀取，沒有匯入成待辦的行程只顯示、不儲存。
+// Google 行程由 gcal.js 讀取，還沒變成待辦的只顯示、不儲存；點開或拖曳時才變成待辦。
 // 這個檔案要排在 app.js 前面（app.js 一開始畫清單就會用到歸類），畫面部分等 DOMContentLoaded 才啟動。
 (function () {
     // --- 日期（一律用裝置當地的 'YYYY-MM-DD'） ---
@@ -33,9 +33,9 @@
         if (!start && !due) return todo.timeBucket || 'inbox';
         const last = [end, due].filter(Boolean).sort().pop();
         if (last < today) {
-            // 過期的 Google 行程和已完成的待辦收到「其他」；今天才勾掉的先留著
+            // 過期的 Google 行程（不含由待辦寫過去的）和已完成的待辦收到「其他」；今天才勾掉的先留著
             if (todo.completed) return todo.completedAt && key(new Date(todo.completedAt)) === today ? 'today' : 'other';
-            return todo.gcalEventId ? 'other' : 'today';
+            return String(todo.id).startsWith('gcal_') ? 'other' : 'today';
         }
         const first = [start, due].filter(Boolean).sort()[0];
         if (first <= today) return 'today';
@@ -68,7 +68,6 @@
         '全天': ['All day', '終日', '全天', 'Ganztägig', 'Journée', 'Todo el día', '종일', 'Dia todo', 'Весь день', 'Sehari penuh', 'Cả ngày', 'Tutto il giorno'],
         '實際紀錄': ['Tracked time', '実績', '实际记录', 'Erfasste Zeit', 'Temps suivi', 'Tiempo registrado', '실제 기록', 'Tempo registrado', 'Учтённое время', 'Waktu tercatat', 'Thời gian đã ghi', 'Tempo registrato'],
         '進行中': ['Running', '進行中', '进行中', 'Läuft', 'En cours', 'En curso', '진행 중', 'Em andamento', 'Идёт', 'Berjalan', 'Đang chạy', 'In corso'],
-        '顯示 Google 行程': ['Show Google events', 'Google の予定を表示', '显示 Google 行程', 'Google-Termine anzeigen', 'Afficher les événements Google', 'Mostrar eventos de Google', 'Google 일정 표시', 'Mostrar eventos do Google', 'Показать события Google', 'Tampilkan acara Google', 'Hiện sự kiện Google', 'Mostra eventi Google'],
         'Google 行程讀取失敗：{msg}': ['Could not load Google events: {msg}', 'Google の予定を読み込めません：{msg}', 'Google 行程读取失败：{msg}', 'Google-Termine konnten nicht geladen werden: {msg}', 'Impossible de charger les événements Google : {msg}', 'No se pudieron cargar los eventos de Google: {msg}', 'Google 일정을 불러오지 못했습니다: {msg}', 'Falha ao carregar eventos do Google: {msg}', 'Не удалось загрузить события Google: {msg}', 'Gagal memuat acara Google: {msg}', 'Không tải được sự kiện Google: {msg}', 'Impossibile caricare gli eventi Google: {msg}'],
         '有日期的任務會依日期自動歸類。': ['Dated tasks are grouped automatically by date.', '日付のあるタスクは日付で自動的に分類されます。', '有日期的任务会按日期自动归类。', 'Aufgaben mit Datum werden automatisch eingeordnet.', 'Les tâches datées sont classées automatiquement.', 'Las tareas con fecha se agrupan automáticamente.', '날짜가 있는 할 일은 날짜에 따라 자동 분류됩니다.', 'Tarefas com data são agrupadas automaticamente.', 'Задачи с датой распределяются автоматически.', 'Tugas bertanggal dikelompokkan otomatis.', 'Nhiệm vụ có ngày được tự động phân loại.', 'Le attività con data sono raggruppate automaticamente.'],
     });
@@ -141,10 +140,10 @@
                 if (due && !(start && due >= start && due <= end)) put(due, { ...base, kind: 'due', date: due, time: '' });
             });
             state.events.forEach(event => {
-                if (imported.has(event.id)) return;
+                if (imported.has(event.id) || window.StarwishGcal.isDeleted(event.id)) return;
                 const start = dateOf(event.dtstart);
                 spread(start, dateOf(event.dtend) || start, {
-                    kind: 'google', title: event.summary, time: event.allDay ? '' : timeOf(event.dtstart),
+                    kind: 'google', event: event.raw, title: event.summary, time: event.allDay ? '' : timeOf(event.dtstart),
                 });
             });
             days.forEach(list => list.sort((a, b) =>
@@ -156,7 +155,7 @@
         function loadEvents(from, to) {
             const gcal = window.StarwishGcal;
             const range = `${from}_${to}`;
-            if (!gcal?.hasToken() || state.eventsRange === range) return;
+            if (!gcal?.isConnected() || state.eventsRange === range) return;
             state.eventsRange = range;
             gcal.listRange(parse(from), parse(addDays(to, 1))).then(events => {
                 if (state.eventsRange !== range) return;
@@ -222,8 +221,10 @@
         // 拖曳改日期：改的是原本那筆待辦。item.kind 為 'due' 時只改截止日。
         function moveItem(item, toDate) {
             const days = daysBetween(item.date, toDate);
-            const todo = todos.find(t => String(t.id) === String(item.todo.id));
-            if (!days || !todo) return;
+            if (!days) return;
+            const id = String((item.todo || window.StarwishGcal.adopt(item.event)).id);
+            const todo = todos.find(t => String(t.id) === id);
+            if (!todo) return;
             const patch = {};
             if (item.kind === 'due') patch.due = toDate;
             else {
@@ -245,7 +246,6 @@
         let drag = null;
 
         function draggable(node, item) {
-            if (!item.todo) return;
             node.classList.add('cal-draggable');
             node.addEventListener('pointerdown', event => {
                 if (event.button !== 0 || event.target.closest('.check-box') || drag) return;
@@ -347,11 +347,13 @@
             return bar;
         }
 
+        const openItem = item => openViewModal((item.todo || window.StarwishGcal.adopt(item.event)).id);
+
         function chip(item) {
             const node = el('div', `cal-chip cal-${item.kind}${item.done ? ' done' : ''}`);
             if (item.time) node.append(el('span', 'cal-chip-time', item.time));
             node.append(el('span', 'cal-chip-title', item.title));
-            if (item.todo) node.addEventListener('click', event => { event.stopPropagation(); openViewModal(item.todo.id); });
+            node.addEventListener('click', event => { event.stopPropagation(); openItem(item); });
             draggable(node, item);
             return node;
         }
@@ -408,12 +410,8 @@
             }
             const time = item.kind === 'due' ? t('截止') : item.time;
             if (time) node.append(el('span', 'item-time', time));
-            if (item.todo) {
-                node.append(button('item-text cal-open', item.title, () => openViewModal(item.todo.id)));
-                draggable(node, item);
-            } else {
-                node.append(el('span', 'item-text', item.title));
-            }
+            node.append(button('item-text cal-open', item.title, () => openItem(item)));
+            draggable(node, item);
             return node;
         }
 
@@ -469,8 +467,8 @@
             const days = itemsByDay(from, to);
             const parts = [toolbar(from, to)];
             const gcal = window.StarwishGcal;
-            if (gcal && !gcal.hasToken()) {
-                parts.push(button('secondary-button cal-connect', t('顯示 Google 行程'), async () => {
+            if (gcal && !gcal.isConnected()) {
+                parts.push(button('secondary-button cal-connect', t('連結 Google 日曆'), async () => {
                     await gcal.connect();
                     state.eventsRange = '';
                     redraw();
@@ -518,6 +516,12 @@
                 const input = root?.querySelector('.cal-add input');
                 input?.scrollIntoView({ block: 'center' });
                 input?.focus({ preventScroll: true });
+            },
+            isDragging: () => Boolean(drag?.active),
+            // Google 那邊有改變時重新讀取目前的範圍
+            refreshEvents() {
+                state.eventsRange = '';
+                redraw();
             },
             // 換帳號時清掉上一個帳號的行程
             reset() {

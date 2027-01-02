@@ -36,6 +36,7 @@
     <script defer src="plans-i18n.js"></script>
     <script defer src="plans.js"></script>
     <script async src="https://accounts.google.com/gsi/client"></script>
+    <script defer src="gcal-merge.js"></script>
     <script defer src="gcal.js"></script>
     <script defer src="reminders.js"></script>
     <script defer src="game-i18n.js"></script>
@@ -359,10 +360,10 @@
             </div>
             <div class="settings-section">
                 <div class="field-label" style="margin-top:0">Google 日曆</div>
-                <p class="dialog-hint">連結後，每天會提醒你把當天的行程加進「今天」。語音對話時，行程標題會和其他待辦一起傳給 AI。</p>
+                <p class="dialog-hint">連結後，Google 日曆和這裡有日期的待辦會自動雙向同步，今天的行程會出現在「今天」。語音對話時，行程標題會和其他待辦一起傳給 AI。</p>
                 <div class="fs-status-row">
                     <span data-gcal-status>尚未連結</span>
-                    <button type="button" class="secondary-button" data-gcal-import>連結 Google 日曆</button>
+                    <button type="button" class="secondary-button" data-gcal-sync>連結 Google 日曆</button>
                 </div>
                 <div class="backup-actions">
                     <button type="button" class="secondary-button" data-gcal-disconnect hidden>中斷連結</button>
